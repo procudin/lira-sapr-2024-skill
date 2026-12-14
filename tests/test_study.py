@@ -1,9 +1,9 @@
 """Проверка групп и развёрнутого плана без обращения к ЛИРЕ."""
-from pathlib import Path
-import sys
 import json
 import os
+from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -14,31 +14,37 @@ import prepare
 import slab
 
 
+def support_load(model):
+    """Добавляем 5 кН по Z на каждую опору модели с собственным весом."""
+    load = dict(kind="node", axis="Z", value=5, targets="supports")
+    case = dict(id=1, name="Опоры", loads=[load])
+    loads = dict(mode="extend", units="kN", cases=[case])
+    _, groups, plan, audit = prepare.prepare(dict(model=model, loads=loads))
+    targets = plan["cases"][0]["loads"][0]["targets"]
+    return groups["supports"], targets, audit["supportCount"]
+
+
 class StudyTests(unittest.TestCase):
-    def assert_support_targets(self, model):
-        expected = [r[0] for r in model["restraints"]]
-        free = next(n for n, *_ in model["nodes"] if n not in expected)
-        model["restraints"].append([free, None, "", None, "", None, "", None])
-        model["restraints"][0] = [model["restraints"][0][0]] + [
-            "1" if v == 1 else v for v in model["restraints"][0][1:]
+    def test_support_load_ignores_free_frame_joint(self):
+        """Сила приложена к заделкам 1 и 5, хотя в таблице связей также есть свободный узел 2."""
+        model = prepare.read(ROOT / "references" / "frame.json")
+        model["restraints"] = [
+            [1, "1", "", "1", "", "1", "", ""],
+            [2, None, "", None, "", None, "", None],
+            [5, 1, None, 1, None, 1, None, None],
         ]
-        load = dict(kind="node", axis="Z", value=5, targets="supports")
-        case = dict(id=1, name="Опоры", loads=[load])
-        loads = dict(mode="extend" if "selfWeight" in model else "replace",
-                     units="kN", cases=[case])
-        _, groups, plan, audit = prepare.prepare(dict(model=model, loads=loads))
-        self.assertEqual(audit["supportCount"], len(expected))
-        self.assertCountEqual(groups["supports"], expected)
-        self.assertEqual(plan["cases"][0]["loads"][0]["targets"], sorted(expected))
+        self.assertEqual(support_load(model), ([1, 5], [1, 5], 2))
 
-    def test_frame_supports(self):
-        self.assert_support_targets(prepare.read(ROOT / "references" / "frame.json"))
-
-    def test_slab_supports(self):
+    def test_support_load_only_on_plate_perimeter(self):
+        """На сетке 11 × 9 нагружаются 36 узлов периметра, внутренний узел 13 свободен."""
         model, _ = slab.build(prepare.read(ROOT / "references" / "slab.json"))
-        self.assert_support_targets(model)
+        model["restraints"].append([13, None, "", None, "", None, "", None])
+        perimeter = [row * 11 + col + 1 for row in range(9) for col in range(11)
+                     if row in (0, 8) or col in (0, 10)]
+        self.assertEqual(support_load(model), (perimeter, perimeter, 36))
 
-    def test_geometry_units(self):
+    def test_geometry_audit_requires_metres_for_both_snapshot_formats(self):
+        """Аудит понимает метры и отклоняет миллиметры в снимке и в ответе inspect."""
         for module, spec in ((grid, "grid-2.json"), (slab, "slab.json")):
             model, _ = module.build(prepare.read(ROOT / "references" / spec))
             for wrapped in (True, False):
@@ -46,12 +52,13 @@ class StudyTests(unittest.TestCase):
                     data = (dict(systemLabel=model["systemLabel"], tables=model)
                             if wrapped else dict(model))
                     data["units"] = {"geometry": 2}
-                    with self.assertRaises(ValueError):
+                    with self.assertRaisesRegex(ValueError, "координаты в метрах"):
                         module.audit(data)
                     data["units"]["geometry"] = 0
                     self.assertEqual(module.audit(data)["status"], "ok")
 
-    def test_dry_run_series(self):
+    def test_dry_run_prepares_all_four_models_without_starting_lira(self):
+        """Пробный запуск строит модели и сочетания в заданном порядке без записи файлов ЛИРЫ."""
         names = ("study-hinged", "study-hinged6", "study-frame3d", "study-plate")
         script = """
         $ErrorActionPreference='Stop'
@@ -67,11 +74,13 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             reply = json.loads(result.stdout)
             self.assertEqual(reply["reason"], "dryRun")
-            self.assertFalse(reply["session"]["started"])
-            self.assertEqual(len(reply["items"]), len(names))
-            self.assertFalse(list(Path(tmp).rglob("*.lir")))
+            self.assertEqual(reply["session"], {"mode": "Offline", "started": False})
+            self.assertEqual(list(Path(tmp).rglob("*.lir")), [])
             fields = ("systemLabel", "nodeCount", "elementCount", "supportCount",
                       "cases", "rsu", "rsn")
             actual = [tuple(item["audit"][k] for k in fields) for item in reply["items"]]
-            self.assertEqual(actual, [(2,5,4,2,7,7,5), (2,5,4,2,7,7,5),
-                                      (5,32,40,6,7,7,8), (3,99,80,36,4,4,3)])
+            self.assertEqual(actual, [(2, 5, 4, 2, 7, 7, 5), (2, 5, 4, 2, 7, 7, 5),
+                                      (5, 32, 40, 6, 7, 7, 8), (3, 99, 80, 36, 4, 4, 3)])
+            for index, span in ((1, 4), (2, 6)):
+                path = Path(tmp) / "series" / f"Offline_{index:02d}" / "model.json"
+                self.assertEqual(max(row[1] for row in prepare.read(path)["nodes"]), span)
