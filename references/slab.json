@@ -1,0 +1,39 @@
+{
+  "systemLabel": 3,
+  "description": "Учебный фрагмент плиты",
+  "loadValues": 0,
+  "stiffnesses": [
+    [
+      1,
+      36,
+      "#b92992",
+      "",
+      "Ro:2.75 E:3e+006 V:0.2 H:15 E2:0 V2:0 G2:0 fL:0 WLKE:1 WLKG:1 PLKE:1 PLKG:1 Orto_b1:0 Orto_b2:0 Orto_E1:0 Orto_E2:0 Orto_Eb:0 Orto_h:0 Orto_h1:0 Orto_h2:0 HD:0 ORTO:0 NGrndPar:0 NEL:0 Priz9:1 m_TipFE:0 TypeAr:0 IsRigParamChanges:0 IsNormPlateSect:0 Sdvig:0, IsIter:0, Uli:0 NZ:10 UseSixDOF:0 PLATE_END",
+      "",
+      "",
+      "",
+      ""
+    ]
+  ],
+  "selfWeight": 1,
+  "x": {
+    "spans": [
+      5
+    ],
+    "divisions": 10
+  },
+  "y": {
+    "spans": [
+      4
+    ],
+    "divisions": 8
+  },
+  "supports": {
+    "edges": {
+      "left": "pinned",
+      "right": "pinned",
+      "bottom": "pinned",
+      "top": "pinned"
+    }
+  }
+}

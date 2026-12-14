@@ -1,0 +1,32 @@
+{
+  "systemLabel": 2,
+  "description": "Учебная плоская рама. Собственный вес с коэффициентом 1.",
+  "loadValues": 0,
+  "nodes": [
+    [1,0,0,0],
+    [2,0,0,3],
+    [3,2,0,3],
+    [4,4,0,3],
+    [5,4,0,0]
+  ],
+  "elements": [
+    [1,10,"1, 2"],
+    [2,10,"2, 3"],
+    [3,10,"3, 4"],
+    [4,10,"4, 5"]
+  ],
+  "restraints": [
+    [1,1,null,1,null,1,null,null],
+    [5,1,null,1,null,1,null,null]
+  ],
+  "stiffnesses": [
+    [1,0,"#3885bd",null,"Ro:2.5 E:3e+006 B:60 H:40 NGrndPar:0 GF:0 nFlags:0 Length:0 B_:0 H_:0 NEL:0 UseRbNel:0 BAR_END Mu:0.2 EF:720000 EIy:9600 EIz:21600 GIk:9777.78 GFz:250000 GFy:250000 IsRigParamChanges:0 IsSavedAsKoef:0 IsNormSect:1 IsIter:0 Uli:0 STD_END",null,null,null,null]
+  ],
+  "assignments": [
+    [1,1],
+    [2,1],
+    [3,1],
+    [4,1]
+  ],
+  "selfWeight": 1
+}

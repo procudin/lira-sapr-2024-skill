@@ -1,0 +1,54 @@
+{
+  "slab": {
+    "systemLabel": 3,
+    "description": "Учебный фрагмент плиты",
+    "loadValues": 0,
+    "selfWeight": 1,
+    "x": {"spans": [5], "divisions": 10},
+    "y": {"spans": [4], "divisions": 8},
+    "supports": {"edges": {"left": "pinned", "right": "pinned", "bottom": "pinned", "top": "pinned"}}
+  },
+  "catalog": [{"thickness": 0.18, "E_MPa": 30000, "nu": 0.2, "density": 2.5}],
+  "loads": {
+    "mode": "extend",
+    "units": "kN",
+    "cases": [
+      {"id": 1, "name": "Вес плиты", "loads": []},
+      {
+        "id": 2,
+        "name": "Давление",
+        "loads": [{"kind": "pressure", "targets": "plates", "axis": "Z", "value": 3}]
+      },
+      {
+        "id": 3,
+        "name": "Сосредоточенная",
+        "loads": [{"kind": "node", "targets": {"group": "joints", "i": 6, "j": 5}, "axis": "Z", "value": 10}]
+      },
+      {
+        "id": 4,
+        "name": "Локальная сила на плите",
+        "loads": [
+          {
+            "kind": "platePoint",
+            "targets": {"group": "plates", "i": 3, "j": 3},
+            "axis": "Z",
+            "value": 6,
+            "x": 0.2,
+            "y": 0.3
+          }
+        ]
+      }
+    ],
+    "rsu": [
+      {"case": 1, "kind": "P", "gamma": 1.1, "long": 1, "factors": [1, 1, 1, 1, 1]},
+      {"case": 2, "kind": "Pl1", "gamma": 1.2, "long": 1, "factors": [1, 0.95, 0.8, 1, 1]},
+      {"case": 3, "kind": "Pt1", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1]},
+      {"case": 4, "kind": "Pt2", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1]}
+    ],
+    "rsn": [
+      {"name": "Вес и давление", "factors": [1, 1, 0, 0]},
+      {"name": "С узловой силой", "factors": [1, 0.8, 1, 0]},
+      {"name": "Со всеми силами", "factors": [1, 0.7, 0.9, 1]}
+    ]
+  }
+}

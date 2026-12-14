@@ -1,0 +1,40 @@
+{
+  "systemLabel": 5,
+  "description": "Учебная пространственная рама",
+  "spansX": [
+    4,
+    6
+  ],
+  "heights": [
+    3,
+    3
+  ],
+  "divisions": {
+    "columns": 1,
+    "beamsX": 2,
+    "beamsY": 2
+  },
+  "sections": {
+    "columns": 1,
+    "beamsX": 1,
+    "beamsY": 1
+  },
+  "supports": "fixed",
+  "stiffnesses": [
+    [
+      1,
+      0,
+      "#3885bd",
+      null,
+      "Ro:2.5 E:3e+006 B:60 H:40 NGrndPar:0 GF:0 nFlags:0 Length:0 B_:0 H_:0 NEL:0 UseRbNel:0 BAR_END Mu:0.2 EF:720000 EIy:9600 EIz:21600 GIk:9777.78 GFz:250000 GFy:250000 IsRigParamChanges:0 IsSavedAsKoef:0 IsNormSect:1 IsIter:0 Uli:0 STD_END",
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  "selfWeight": 1,
+  "spansY": [
+    5
+  ]
+}

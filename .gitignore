@@ -1,0 +1,25 @@
+# Локальные расчётные схемы и выгрузки
+/work/
+/outputs/
+/results/
+*.lir
+*.~lir
+*.lir.*.json
+*.csv
+*.html
+*.zip
+*.log
+*.tmp
+
+# Среда разработки
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+.env
+.env.*
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

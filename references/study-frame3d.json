@@ -1,0 +1,121 @@
+{
+  "grid": {
+    "systemLabel": 5,
+    "description": "Двухэтажный каркас 10 × 5 м с двумя пролётами",
+    "spansX": [4, 6],
+    "heights": [3, 3],
+    "divisions": {"columns": 1, "beamsX": 2, "beamsY": 2},
+    "sections": {"columns": 1, "beamsX": 2, "beamsY": 2},
+    "supports": "fixed",
+    "selfWeight": 1,
+    "spansY": [5]
+  },
+  "catalog": [
+    {"E_MPa": 30000, "nu": 0.2, "density": 2.5, "width": 0.4, "height": 0.45},
+    {"E_MPa": 30000, "nu": 0.2, "density": 2.5, "width": 0.3, "height": 0.55}
+  ],
+  "details": [
+    {"targets": "columns", "sections": 3},
+    {"targets": "beamsX", "sections": 5},
+    {"targets": "beamsY", "sections": 5}
+  ],
+  "loads": {
+    "mode": "extend",
+    "units": "kN",
+    "cases": [
+      {"id": 1, "name": "Собственный вес", "loads": []},
+      {
+        "id": 2,
+        "name": "Балочные нагрузки 1 этаж",
+        "loads": [
+          {"kind": "uniform", "targets": {"group": "beamsX", "level": 1}, "axis": "Z", "value": 8},
+          {"kind": "uniform", "targets": {"group": "beamsY", "level": 1}, "axis": "Z", "value": 5}
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Нагрузки на покрытие",
+        "loads": [
+          {"kind": "uniform", "targets": {"group": "beamsX", "level": 2}, "axis": "Z", "value": 6},
+          {"kind": "uniform", "targets": {"group": "beamsY", "level": 2}, "axis": "Z", "value": 4}
+        ]
+      },
+      {
+        "id": 4,
+        "name": "Поперечное по X",
+        "loads": [
+          {"kind": "node", "targets": {"group": "joints", "level": 2, "i": 1}, "axis": "X", "value": -12},
+          {"kind": "node", "targets": {"group": "joints", "level": 1, "i": 1}, "axis": "X", "value": -9}
+        ]
+      },
+      {
+        "id": 5,
+        "name": "Продольное по Y",
+        "loads": [
+          {"kind": "node", "targets": {"group": "joints", "level": 2, "j": 1}, "axis": "Y", "value": -8},
+          {"kind": "node", "targets": {"group": "joints", "level": 1, "j": 1}, "axis": "Y", "value": -5}
+        ]
+      },
+      {
+        "id": 6,
+        "name": "Участок ригеля",
+        "loads": [
+          {
+            "kind": "trapezoid",
+            "targets": {"group": "beamsX", "level": 2, "i": 2, "j": 1, "piece": "last"},
+            "axis": "Z",
+            "value": 1,
+            "at": 0.2,
+            "endValue": 7,
+            "end": 2.8
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "name": "Оборудование",
+        "loads": [
+          {
+            "kind": "node",
+            "targets": {"group": "joints", "level": 2, "i": 2, "j": 2},
+            "axis": "Z",
+            "value": 18
+          },
+          {
+            "kind": "node",
+            "targets": {"group": "joints", "level": 1, "i": 2, "j": 1},
+            "axis": "MZ",
+            "value": 4
+          }
+        ]
+      }
+    ],
+    "rsu": [
+      {"case": 1, "kind": "P", "gamma": 1.1, "long": 1, "factors": [1, 1, 1, 1, 1]},
+      {"case": 2, "kind": "Pl1", "gamma": 1.2, "long": 1, "factors": [1, 0.95, 0.8, 1, 1]},
+      {"case": 3, "kind": "Pt1", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1]},
+      {
+        "case": 4,
+        "kind": "Pt2",
+        "gamma": 1.2,
+        "long": 0.35,
+        "factors": [1, 0.9, 0.7, 0.5, 1],
+        "sign": 1,
+        "group": 1
+      },
+      {"case": 5, "kind": "Pt", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1], "group": 1},
+      {"case": 6, "kind": "Pt", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1]},
+      {"case": 7, "kind": "Pt", "gamma": 1.2, "long": 0.35, "factors": [1, 0.9, 0.7, 0.5, 1]}
+    ],
+    "rsn": [
+      {"name": "Постоянные и длительные", "factors": [1, 1, 0, 0, 0, 0, 0]},
+      {"name": "Вес и покрытие", "factors": [1, 0, 1, 0, 0, 0, 0]},
+      {"name": "Вертикальные воздействия", "factors": [1, 1, 1, 0, 0, 0.8, 0.9]},
+      {"name": "Сдвиг X вправо", "factors": [1, 0.9, 0.7, 1, 0, 0, 0]},
+      {"name": "Сдвиг X влево", "factors": [1, 0.9, 0.7, -1, 0, 0, 0]},
+      {"name": "Сдвиг Y", "factors": [1, 0.9, 0.7, 0, 1, 0, 0]},
+      {"name": "Локальная нагрузка", "factors": [1, 0, 0.7, 0, 0, 1, 1]},
+      {"name": "Смешанное", "factors": [1, 1, 0.6, 0, 0.8, 0.7, 1]}
+    ]
+  }
+}
