@@ -1,0 +1,10 @@
+<linker>
+  <!-- ComEventsHelper использует vtable. Пропуски в начале интерфейсов смещают слоты
+       FindConnectionPoint и Advise даже при включённом BuiltInComInteropSupport. -->
+  <assembly fullname="System.Private.CoreLib">
+    <type fullname="System.Runtime.InteropServices.ComTypes.IConnectionPointContainer" preserve="all" />
+    <type fullname="System.Runtime.InteropServices.ComTypes.IConnectionPoint" preserve="all" />
+    <type fullname="System.Runtime.InteropServices.ComTypes.IEnumConnectionPoints" preserve="all" />
+    <type fullname="System.Runtime.InteropServices.ComTypes.IEnumConnections" preserve="all" />
+  </assembly>
+</linker>

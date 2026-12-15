@@ -3,12 +3,40 @@ open System
 open System.Diagnostics
 open System.IO
 open System.IO.Compression
+open System.Reflection.Metadata
+open System.Reflection.PortableExecutable
+open System.Runtime.InteropServices.ComTypes
 open System.Text
 open System.Text.Json
 
 let private require condition message =
     if not condition then
         failwith message
+
+// COM вызывает методы по позиции в таблице. Если Trim удалит даже неиспользуемый
+// EnumConnectionPoints, подписка на события решателя попадёт в другой метод.
+let verifyEventInterfaces path =
+    use pe = new PEReader(File.OpenRead path)
+    let reader = pe.GetMetadataReader()
+
+    for contract in [ typeof<IConnectionPointContainer>; typeof<IConnectionPoint> ] do
+        let definition =
+            reader.TypeDefinitions
+            |> Seq.map reader.GetTypeDefinition
+            |> Seq.find (fun row ->
+                reader.GetString(row.Namespace) = nonNull contract.Namespace
+                && reader.GetString(row.Name) = contract.Name)
+
+        let expected = contract.GetMethods() |> Array.sortBy _.MetadataToken |> Array.map _.Name
+
+        let actual =
+            definition.GetMethods()
+            |> Seq.map (fun methodId -> reader.GetString(reader.GetMethodDefinition(methodId).Name))
+            |> Seq.toArray
+
+        require
+            (actual = expected)
+            $"Обрезан интерфейс событий COM {contract.Name}. Найдено {actual.Length} из {expected.Length} методов."
 
 let private run cwd exe args =
     let start =

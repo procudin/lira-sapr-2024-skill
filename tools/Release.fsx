@@ -107,6 +107,10 @@ let publish source scratch standalone =
     if embedded <> standalone || externalRuntime = standalone then
         failwith $"Вариант {label} собран с неверным режимом поставки .NET."
 
+    if standalone then
+        let linked = source </> "src/Lira.Cli/obj/Release/net10.0-windows/win-x64/linked"
+        ReleaseSmoke.verifyEventInterfaces (linked </> "System.Private.CoreLib.dll")
+
     label, stage, skill
 
 let package source scratch version (licenses: string) (label, stage, skill) =
@@ -152,6 +156,8 @@ let release scratch =
         failwith $"Папка уже существует. Выберите новый путь. {dest}"
 
     run source "dotnet" [ "test"; "Lira.slnx"; "-c"; "Release"; "--"; "RunConfiguration.TreatNoTestsAsError=true" ]
+    // Удаляем сборки с отладочными данными и локальными путями перед упаковкой.
+    run source "dotnet" [ "clean"; "Lira.slnx"; "-c"; "Release"; "-v"; "quiet" ]
 
     let bundled = publish source scratch true
     // У варианта с внешней средой нет пакета runtime в project.assets.json.

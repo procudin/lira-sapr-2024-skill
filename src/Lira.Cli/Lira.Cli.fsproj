@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
     <TrimmerRootAssembly Include="Lira.Com" />
+    <TrimmerRootDescriptor Include="ComEvents.xml" />
   </ItemGroup>
   <Target Name="CheckLiraInterop" BeforeTargets="PrepareForBuild" Condition="'$(PublishAot)' == 'true' or '$(BuiltInComInteropSupport)' == 'false'">
     <Error Text="Для ЛИРА-САПР нужен встроенный COM. Используйте CoreCLR с BuiltInComInteropSupport=true и без Native AOT." />
