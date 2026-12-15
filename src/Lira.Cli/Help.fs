@@ -1,9 +1,21 @@
 namespace Lira.Cli
 
+open System
+open Lira
 open Lira.IO
 
 module Help =
     let describe () =
+        let version =
+            typeof<Options>.Assembly.GetName().Version
+            |> nonNull "Нет номера сборки скилла."
+
+        // Без явного переключателя обычный CoreCLR в Windows поддерживает COM по умолчанию.
+        let comEnabled =
+            match AppContext.TryGetSwitch "System.Runtime.InteropServices.BuiltInComInterop.IsSupported" with
+            | true, enabled -> enabled
+            | _ -> OperatingSystem.IsWindows()
+
         let usage =
             [
                 "status", "[-UiMode Live|Quiet|Shared]"
@@ -35,6 +47,8 @@ module Help =
         Obj
             [
                 "action", Str "help"
+                "skillVersion", Str(version.ToString 3)
+                "builtInComEnabled", Bool comEnabled
                 "product", Str "ЛИРА-САПР 2024 x64"
                 "arguments",
                 Str

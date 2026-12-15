@@ -56,6 +56,17 @@ let ``Опечатка в имени ключа не включает опцию
     refused "имя параметра" (fun () -> Options.Parse [| "sync"; "--include---unsaved" |])
 
 [<Fact>]
+let ``Пользователь видит версию скилла и поддержку COM до подключения к ЛИРЕ`` () =
+    use dir = new Folder()
+    let code, report = cli dir [ "help" ]
+    equal 0 code
+
+    let expected = typeof<Options>.Assembly.GetName().Version |> nonNull "Нет номера сборки."
+
+    equal (expected.ToString 3) (J.str "skillVersion" report)
+    equal true (J.boolean "builtInComEnabled" report)
+
+[<Fact>]
 let ``Справка показывает доступные команды, варианты записи аргументов и коды возврата без COM`` () =
     use dir = new Folder()
     let code, report = cli dir [ "help" ]

@@ -2,11 +2,27 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>lira</AssemblyName>
+    <Product>lira-sapr-2024-skill</Product>
+    <Company>Artem Prokudin</Company>
+    <Description>Скилл для ЛИРА-САПР 2024</Description>
     <OutputType>Exe</OutputType>
     <PublishSingleFile Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+    <!-- Используем встроенный IDispatch и ComEventsHelper. Обычный Trim отключает COM. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <TrimmerRootAssembly Include="Lira.Com" />
+  </ItemGroup>
+  <Target Name="CheckLiraInterop" BeforeTargets="PrepareForBuild" Condition="'$(PublishAot)' == 'true' or '$(BuiltInComInteropSupport)' == 'false'">
+    <Error Text="Для ЛИРА-САПР нужен встроенный COM. Используйте CoreCLR с BuiltInComInteropSupport=true и без Native AOT." />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="../Lira.Core/Lira.Core.fsproj" />
     <ProjectReference Include="../Lira.IO/Lira.IO.fsproj" />
