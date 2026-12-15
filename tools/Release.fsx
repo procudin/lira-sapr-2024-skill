@@ -33,7 +33,7 @@ let checksum path =
     Convert.ToHexStringLower(SHA256.HashData stream) + "  " + Path.GetFileName path
 
 // Версии и лицензии берём из тех же пакетов, из которых собран исполняемый файл.
-let notices source standalone =
+let notices source =
     use doc = JsonDocument.Parse(File.ReadAllText(source </> "src/Lira.Cli/obj/project.assets.json"))
     let assets = doc.RootElement
     let folders = assets.GetProperty("packageFolders").EnumerateObject()
@@ -61,17 +61,15 @@ let notices source standalone =
         |> Seq.find (fun name -> name.StartsWith("FSharp.Core/", StringComparison.Ordinal))
 
     [
-        if standalone then
-            $"Microsoft .NET ({runtime} {version})"
-        else
-            "Microsoft .NET app host (requires .NET Runtime 10 x64)"
+        $"Microsoft .NET {version} app host. The self-contained edition also includes the .NET runtime."
         $"{core} — © Microsoft Corporation. All rights reserved. MIT."
         File.ReadAllText(path </> "LICENSE.TXT")
         File.ReadAllText(path </> "THIRD-PARTY-NOTICES.TXT")
     ]
     |> String.concat Environment.NewLine
 
-let package source scratch version (label, standalone) =
+let publish source scratch standalone =
+    let label = if standalone then "win-x64" else "win-x64-net10"
     let stage = scratch </> label
     let skill = stage </> "lira-sapr-2024"
     let bin = skill </> "bin"
@@ -109,7 +107,10 @@ let package source scratch version (label, standalone) =
     if embedded <> standalone || externalRuntime = standalone then
         failwith $"Вариант {label} собран с неверным режимом поставки .NET."
 
-    File.WriteAllText(bin </> "NOTICE.txt", notices source standalone)
+    label, stage, skill
+
+let package source scratch version (licenses: string) (label, stage, skill) =
+    File.WriteAllText(skill </> "bin/NOTICE.txt", licenses)
 
     let copy file =
         let target = skill </> file
@@ -152,9 +153,12 @@ let release scratch =
 
     run source "dotnet" [ "test"; "Lira.slnx"; "-c"; "Release"; "--"; "RunConfiguration.TreatNoTestsAsError=true" ]
 
-    let archives =
-        [ "win-x64", true; "win-x64-net10", false ]
-        |> List.map (package source scratch version)
+    let bundled = publish source scratch true
+    // У варианта с внешней средой нет пакета runtime в project.assets.json.
+    // Сохраняем общие лицензии до следующего восстановления пакетов.
+    let licenses = notices source
+    let managed = publish source scratch false
+    let archives = [ bundled; managed ] |> List.map (package source scratch version licenses)
 
     let sums = scratch </> "SHA256SUMS.txt"
     File.WriteAllLines(sums, List.map checksum archives)

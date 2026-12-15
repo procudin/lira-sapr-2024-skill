@@ -36,6 +36,9 @@ let verify version fixture (archive: string) sandbox =
     for item in [ "SKILL.md"; "LICENSE"; "bin/NOTICE.txt"; "references/live.md"; "references/study-hinged.json" ] do
         require (File.Exists(path item)) $"В комплекте нет {item}."
 
+    let notice = File.ReadAllText(path "bin/NOTICE.txt")
+    require (notice.Contains("FSharp.Core/") && notice.Contains("The MIT License")) "Не хватает сведений о лицензиях."
+
     let cli = run cwd (path "bin/lira.exe")
     let help = cli [ "help" ]
     require (help.GetProperty("skillVersion").GetString() = version) "Не совпала версия скилла."
