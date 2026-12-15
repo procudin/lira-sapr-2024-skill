@@ -40,7 +40,10 @@ function renderBalance(){
  $('balance').hidden=!isR;
  if(!isR)return;
  const review=D.reaction!=='ok';
- text('rState',review?'Требуется ручная проверка результатов.':'По данным reactions.json.');
+ const source=group.reactionSource==='superposition_6'
+   ?'Реакции пересчитаны по загружениям таблицы 6 после сверки с таблицей 58. Исходные невязки сохранены в reactions.json.'
+   :'По данным reactions.json.';
+ text('rState',(review?'Требуется ручная проверка результатов. ':'')+source);
  $('rState').className=review?'strong neg':'small';
  const head=tag('tr');head.append(tag('th','Суммы относительно начала координат'));
  D.R.forEach(k=>head.append(tag('th',name(k)+' · '+unit(k))));

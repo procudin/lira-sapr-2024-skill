@@ -15,8 +15,14 @@ type ReleaseCheck =
 
     member x.Passed = abs x.Value <= x.Tolerance
 
+[<Struct; RequireQualifiedAccess>]
+type BalanceLocation =
+    | Element of element: ElementId
+    | Node of node: NodeId
+    | Frame
+
 type BalanceIssue =
-    | Imbalance of location: string * components: string array * Equilibrium
+    | Imbalance of location: BalanceLocation * components: string array * Equilibrium
     | HingeMoment of ReleaseCheck
 
 type BalanceResult =
@@ -44,7 +50,19 @@ module Balance =
     let comboRelative = 1.2e-5
     let private free = { Translation = (false, false, false); Rotation = (false, false, false) }
 
-    let analyze (geometry: FrameGeometry) (members: Map<ElementId, LocalCut array>) (inputs: Applied array) relative =
+    let internal exceeds (residual: Wrench) (tolerance: Wrench) =
+        let outside (v: Vec3<'u>) (limit: Vec3<'u>) = abs v.X > limit.X || abs v.Y > limit.Y || abs v.Z > limit.Z
+
+        outside residual.Force tolerance.Force
+        || outside residual.Moment tolerance.Moment
+
+    let internal analyzeWith
+        observe
+        (geometry: FrameGeometry)
+        (members: Map<ElementId, LocalCut array>)
+        (inputs: Applied array)
+        relative
+        =
         let issues = ResizeArray<BalanceIssue>()
 
         let balance where scale values =
@@ -53,12 +71,9 @@ module Balance =
             let tolerance = Statics.sumArray [| Statics.scale scale absolute; uncertainty |]
             let result = { Residual = residual; Tolerance = tolerance }
 
-            let exceeds (v: Vec3<'u>) (limit: Vec3<'u>) = abs v.X > limit.X || abs v.Y > limit.Y || abs v.Z > limit.Z
+            observe where result
 
-            if
-                exceeds residual.Force tolerance.Force
-                || exceeds residual.Moment tolerance.Moment
-            then
+            if exceeds residual tolerance then
                 let bad =
                     Array.map3
                         (fun key value limit -> if abs value > limit then Some key else None)
@@ -67,7 +82,7 @@ module Balance =
                         (Statics.values tolerance)
                     |> Array.choose id
 
-                issues.Add(Imbalance(where (), bad, result))
+                issues.Add(Imbalance(where, bad, result))
 
             result
 
@@ -103,7 +118,7 @@ module Balance =
 
         let mutable barMax = Statics.zero
 
-        for KeyValue(ElementId n as e, bar) in geometry.Members do
+        for KeyValue(e, bar) in geometry.Members do
             let cuts = sections[e]
             let start = Statics.endAction bar.Basis false cuts[0]
             let finish = Statics.endAction bar.Basis true (Array.last cuts)
@@ -125,7 +140,7 @@ module Balance =
                     loads.CopyTo(terms, 2)
                     terms
 
-            let result = balance (fun () -> $"КЭ {n}") 1. actions
+            let result = balance (BalanceLocation.Element e) 1. actions
             barMax <- Statics.maxAbs barMax result.Residual
 
         let hinges =
@@ -151,7 +166,7 @@ module Balance =
         let reactions = ResizeArray<NodeId * Wrench>()
         let mutable nodeMax = Statics.zero
 
-        for KeyValue(NodeId n as key, _) in geometry.Points do
+        for KeyValue(key, _) in geometry.Points do
             let support = constraints.GetValueOrDefault(key, free)
             let actions = nodal[key].Terms.ToArray()
 
@@ -161,7 +176,7 @@ module Balance =
                 for i = 0 to actions.Length - 1 do
                     actions[i] <- Statics.select false support actions[i]
 
-            let result = balance (fun () -> $"Свободные компоненты узла {n}") 1. actions
+            let result = balance (BalanceLocation.Node key) 1. actions
 
             nodeMax <- Statics.maxAbs nodeMax result.Residual
 
@@ -171,7 +186,7 @@ module Balance =
             |> Array.ofSeq
 
         let result =
-            balance (fun () -> "Рама") (max 1. (float supports.Length)) (Array.append external supports)
+            balance BalanceLocation.Frame (max 1. (float supports.Length)) (Array.append external supports)
 
         {
             Reactions = reactions.ToArray()
@@ -183,3 +198,5 @@ module Balance =
             MemberMaximum = barMax
             Issues = issues.ToArray()
         }
+
+    let analyze geometry members inputs relative = analyzeWith (fun _ _ -> ()) geometry members inputs relative

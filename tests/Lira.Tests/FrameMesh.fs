@@ -48,6 +48,80 @@ let private errors expected data =
 
     report
 
+[<Fact>]
+let ``Две пространственные диагонали сходятся в середине без узла`` () =
+    // У обеих диагоналей середина (2,1,3). Перемычка 2–3 делает граф связным.
+    let model = bars 5 [ 0., 0., 0.; 4., 2., 6.; 0., 2., 4.; 4., 0., 2. ] [ 1, 2; 3, 4; 2, 3 ]
+    let r = errors [ "crossing" ] model
+    equal 1 (J.int "errorCount" r)
+    Assert.Contains("1 и 2", J.array "errors" r |> Array.exactlyOne |> J.str "message")
+
+[<Fact>]
+let ``Осевой стержень пересекает наклонный в XZ, но проекция скрещивающихся осей не даёт ошибку`` () =
+    let model y = bars 5 [ 0., 0., 0.; 4., 0., 4.; 0., y, 2.; 4., y, 2. ] [ 1, 2; 3, 4; 2, 3 ]
+    model 0. |> errors [ "crossing" ] |> ignore
+    let clear = Audit.model (model 0.01)
+    equal "ok" (J.str "status" clear)
+    equal 0 (J.int "warningCount" clear)
+
+[<Fact>]
+let ``Внутренний узел и нахлёст на наклонной оси видны при обратной нумерации концов`` () =
+    let p = [ 0., 0., 0.; 4., 0., 2.; 2., 0., 1.; 2., 0., 4. ]
+    bars 2 p [ 2, 1; 3, 4 ] |> errors [ "interior_node" ] |> ignore
+    bars 2 p [ 1, 2; 3, 1; 3, 4 ] |> errors [ "overlap"; "interior_node" ] |> ignore
+
+[<Fact>]
+let ``Соседние подкосы с общим концом допустимы даже на одной прямой`` () =
+    let model = bars 5 [ 0., 0., 0.; 2., 3., 1.; 4., 6., 2.; 5., 4., 0. ] [ 1, 2; 3, 2; 2, 4 ]
+    let result = Audit.model model
+    equal "ok" (J.str "status" result)
+    equal 3 (J.int "skewCount" result)
+    equal 0 (J.int "warningCount" result)
+
+[<Fact>]
+let ``Проверка пересечений учитывает расстояние между прямыми в пространстве и конечную длину стержней`` () =
+    // Векторы (1,1,0) и (0,0,1). Разнос вдоль единичной нормали (1,−1,0)/√2.
+    let model gap start =
+        let d = gap / sqrt 2.
+        bars 5 [ -1., -1., 0.; 1., 1., 0.; d, -d, start; d, -d, 1. ] [ 1, 2; 3, 4; 2, 3 ]
+
+    model 0.9e-7 -1. |> errors [ "crossing" ] |> ignore
+
+    for gap, start in [ 1.1e-7, -1.; 0., 0.5 ] do
+        let r = model gap start |> Audit.model
+        equal ("ok", 0) (J.str "status" r, J.int "warningCount" r)
+
+[<Fact>]
+let ``В ряду из 40 диагоналей каждая встречная диагональ пересекает ровно одну без двойного подсчёта`` () =
+    // Соседние панели разнесены вдоль X на 1 м. Внутри идут две диагонали одной плоскости.
+    let p =
+        [
+            for i in 0..39 do
+                let x = 3. * float i
+                yield! [ x, 0., 0.; x + 2., 2., 2.; x + 2., 0., 0.; x, 2., 2. ]
+        ]
+
+    let e =
+        [
+            for i in 0..39 do
+                let k = 4 * i
+                yield! [ k + 1, k + 2; k + 3, k + 4 ]
+        ]
+
+    let r = bars 5 p e |> Audit.model
+    let bad = J.array "errors" r |> Array.filter (fun x -> J.str "code" x = "crossing")
+    equal 40 bad.Length
+    let messages = bad |> Array.map (J.str "message") |> Set.ofArray
+
+    for i in 0..39 do
+        Assert.Contains($"КЭ {2 * i + 1} и {2 * i + 2} пересекаются без общего узла.", messages)
+
+[<Fact>]
+let ``Наклонный стержень с изолированным узлом в середине требует разбиения`` () =
+    bars 5 [ 0., 0., 0.; 4., 6., 8.; 2., 3., 4. ] [ 1, 2 ]
+    |> errors [ "interior_node"; "isolated_node" ]
+    |> ignore
+
 [<Theory>]
 [<InlineData(2, 18, 19, 38)>]
 [<InlineData(5, 32, 40, 106)>]

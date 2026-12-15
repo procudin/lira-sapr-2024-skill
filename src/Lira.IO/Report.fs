@@ -122,7 +122,13 @@ module Report =
 
                             staged[group] <-
                                 groups[group]
-                                |> J.update [ "r", Arr(Array.ofSeq reactions.Values); "balance", balance ]
+                                |> J.update
+                                    [
+                                        "r", Arr(Array.ofSeq reactions.Values)
+                                        "balance", balance
+                                        if mode = "rsn" && J.tryGet "source" item = Some(Str "superposition_6") then
+                                            "reactionSource", Str "superposition_6"
+                                    ]
 
             if status = Str "review" && J.str "status" data = "ok" && verified then
                 warn "Для части вариантов реакций требуется ручная проверка."

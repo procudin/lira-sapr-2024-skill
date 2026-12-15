@@ -11,6 +11,8 @@
     <Compile Include="Rotation.fs" />
     <Compile Include="Statics.fs" />
     <Compile Include="Balance.fs" />
+    <Compile Include="CombinationBalance.fs" />
     <Compile Include="Geometry.fs" />
+    <Compile Include="Inclined.fs" />
   </ItemGroup>
 </Project>

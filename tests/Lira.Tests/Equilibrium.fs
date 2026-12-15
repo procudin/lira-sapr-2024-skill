@@ -76,6 +76,138 @@ let private problem result reason =
     equal "failed" (J.str "status" result)
     Assert.Contains((reason: string), one "errors" result |> J.asString)
 
+// Консоль вдоль X, местные оси повёрнуты на 30°. Сила P = 9,80665 кН вниз.
+// QY = P/2, QZ = P·√3/2. У заделки MY = −2·QZ и MZ = 2·QY (кН·м).
+// В таблице 58 для РСН с весом −2,25 остаётся четыре знака после запятой у двузначных чисел.
+let private tilted58 =
+    "1;1; 1 (A1);10;0;1;1;0;0;38.2176;-19.1088;-22.0649;-11.0324;0;0;0;0;\n"
+    + "2;1; 1 (A1);10;0;1;2;0;0;0;-19.1088;0;-11.0324;0;0;0;0;\n"
+
+let private tilted6 =
+    "2;1;1;10;0;1;1;0;0;-16.98561;8.492808;9.806650;4.903325;0;0;0;0;\n"
+    + "3;1;1;10;0;1;2;0;0;0;8.492808;0;4.903325;0;0;0;0;\n"
+
+let private tiltedWith count forces rsn =
+    use folder = new Folder()
+
+    let spatial =
+        model
+        |> J.update
+            [
+                "systemLabel", Int 5
+                "restraints", J.parse "[[1,1,1,1,1,1,1,null]]"
+                "table17", J.parse "[[1,30]]"
+                "table22", J.parse $"[[1,{count}]]"
+            ]
+
+    let input =
+        source.Replace("2; 2/", $"2; 5/ 4; {count}:1;/").Replace("1 1 3 5 /", "1 1 2 3 4 5 6 /")
+        + "\n( 17/ 1 30 / )"
+
+    write folder { beam with Model = spatial; Source = input; Forces = forces; Factor = -2.25 }
+    File.WriteAllText(folder.File "T.58_1.full.csv", header.Replace("ЗАГР", "") + rsn)
+    Reactions.run folder.Path
+
+let private tiltedResult = tiltedWith 2
+
+[<Fact>]
+let ``Усечение двух поперечных сил в РСН не создаёт ложную реакцию вдоль Y`` () =
+    let result = tiltedResult tilted6 tilted58
+    equal "ok" (one "cases" result |> J.str "status")
+    equal "ok" (J.str "status" result)
+    let group = one "rsn" result
+    let support = one "reactions" group
+    // Погрешность проекции от записи QZ с шестью знаками меньше 2,25·10⁻⁶ кН.
+    Assert.InRange(abs (value "FY" support), 0., 2.25e-6)
+    Assert.InRange(abs (value "FZ" support + 2.25 * 9.80665), 0., 2.25e-6)
+    equal 1 (J.int "rsn_recomputed" result["counts"])
+    equal 12 (J.int "comparisons" group["recheck"])
+    equal 0 (J.int "mismatches" group["recheck"])
+    equal J.empty group["errors"]
+    let raw = J.array "original_errors" group["recheck"]
+    let node = raw |> Array.find (fun r -> J.str "where" r = "Свободные компоненты узла 2")
+    let fy = abs (value "FY" node["residual"])
+    Assert.InRange(fy, 6.13e-5, 6.14e-5)
+    Assert.InRange(value "FY" node["tolerance"], 3.50e-5, 3.51e-5)
+
+[<Fact>]
+let ``Реальную ошибку в таблице 58 нельзя списать на потерю точности при повороте`` () =
+    let result = tiltedResult tilted6 (tilted58.Replace("-11.0324", "-11.0334"))
+    let group = one "rsn" result
+    equal "failed" (J.str "status" group)
+    equal 2 (J.int "mismatches" group["recheck"])
+    equal 0 (J.int "rsn_recomputed" result["counts"])
+    equal "QY" (J.str "component" (group["recheck"]["first_mismatch"]))
+
+[<Fact>]
+let ``Ошибка в промежуточном сечении исключает подмену усилий даже при правильных концах`` () =
+    let third (text: string) mid =
+        let lines = text.Split('\n')
+        lines[0] + "\n" + mid + "\n" + lines[1].Replace("10;0;1;2;", "10;0;1;3;") + "\n"
+
+    let raw = third tilted6 "4;1;1;10;0;1;2;0;0;-8.492808;8.492808;4.903325;4.903325;0;0;0;0;"
+    // Во всех сечениях N должен быть нулевым. Портим только N посередине.
+    let combined = third tilted58 "3;1; 1 (A1);10;0;1;2;0.01;0;19.1088;-19.1088;-11.0324;-11.0324;0;0;0;0;"
+    let group = tiltedWith 3 raw combined |> one "rsn"
+    equal "failed" (J.str "status" group)
+    let retry = group["recheck"]
+    equal (18, 1) (J.int "comparisons" retry, J.int "mismatches" retry)
+    let bad = retry["first_mismatch"]
+    equal (1, 2, "N") (J.int "element" bad, J.int "section" bad, J.str "component" bad)
+    near 0. (value "expected" bad)
+    near 0.01 (value "actual" bad)
+
+[<Fact>]
+let ``Плохое исходное загружение нельзя использовать для повторной проверки РСН`` () =
+    let r = tiltedResult (tilted6.Replace("4.903325;0;0;0;0;", "4.903270;0;0;0;0;")) tilted58
+    equal "failed" (one "cases" r |> J.str "status")
+    let rsn = one "rsn" r
+    equal "failed" (J.str "status" rsn)
+    Assert.False(J.has "recheck" rsn)
+
+[<Fact>]
+let ``Совпадения в пределах точности CSV недостаточно при повторном нарушении равновесия`` () =
+    // Ошибка QY 0,000020 кН даёт FY около 0,000017 кН в исходном загружении,
+    // но при умножении на −2,25 превышает предел 0,000035 кН.
+    let r = tiltedResult (tilted6.Replace("4.903325;0;0;0;0;", "4.903305;0;0;0;0;")) tilted58
+    equal "ok" (one "cases" r |> J.str "status")
+    let rsn = one "rsn" r
+    equal ("failed", "table_58") (J.str "status" rsn, J.str "source" rsn)
+    let retry = rsn["recheck"]
+    equal (0, false) (J.int "mismatches" retry, J.boolean "accepted" retry)
+    let errs = J.array "recalculated_errors" retry
+
+    Assert.True(
+        errs
+        |> Array.exists (fun e ->
+            J.str "where" e = "Свободные компоненты узла 2"
+            && e["components"] = J.strings [ "FY" ])
+    )
+
+[<Fact>]
+let ``Усилия разных разрядов дают разные пределы сверки одного столбца РСН`` () =
+    // Два слагаемых из таблицы 6 по 1e-6 кН и один разряд таблицы 58.
+    // 1e-12 кН — постоянная поправка сравнения CSV.
+    let compare x y =
+        Superposition.compareComponent (CsvTable 58) false [| struct (1., [| x |]); struct (-1., [| y |]) |] 0 -11.0744
+
+    let close = compare -5.5 5.574499
+    near 0.000102000001 close.Limit
+    Assert.True(close.Delta <= close.Limit)
+    let invalid = compare -5.5 5.574503
+    Assert.True(invalid.Delta > invalid.Limit)
+
+    let small =
+        Superposition.compareComponent
+            (CsvTable 58)
+            false
+            [| struct (1., [| 0.02 |]); struct (-1., [| 0.01 |]) |]
+            0
+            0.010004
+
+    near 0.000003000001 small.Limit
+    Assert.True(small.Delta > small.Limit)
+
 [<Fact>]
 let ``Силы и пара на заделке участвуют в реакции, РСН с минус 0,5 меняет знак`` () =
     let result = check beam

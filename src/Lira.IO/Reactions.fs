@@ -26,27 +26,104 @@ module Reactions =
                 "ok", Bool h.Passed
             ]
 
+    let private location =
+        function
+        | BalanceLocation.Element(ElementId id) -> $"КЭ {id}"
+        | BalanceLocation.Node(NodeId n) -> $"Свободные компоненты узла {n}"
+        | BalanceLocation.Frame -> "Рама"
+
     let private issue =
         function
         | HingeMoment h -> hinge h |> J.set "where" (Str "Шарнир")
         | Imbalance(where, components, result) ->
             Obj
                 [
-                    "where", Str where
+                    "where", Str(location where)
                     "components", J.strings components
                     "residual", compact result.Residual
                     "tolerance", compact result.Tolerance
                 ]
 
-    let private group (id, name, factors, result: BalanceResult) =
+    let private recheck (details: CombinationRecheck) =
+        let initial checks item =
+            let entry = issue item
+
+            match item with
+            | Imbalance(key, _, _) ->
+                match Map.tryFind key checks with
+                | None -> entry
+                | Some eq ->
+                    entry
+                    |> J.update
+                        [ "recalculated_residual", compact eq.Residual; "recalculated_tolerance", compact eq.Tolerance ]
+            | _ -> entry
+
+        Obj
+            [
+                "comparisons", Int details.Comparisons
+                match details.Outcome with
+                | Inconsistent(count, bad) ->
+                    let (ElementId id), (CutId section) = bad.Element, bad.Section
+                    "accepted", Bool false
+                    "mismatches", Int count
+
+                    "first_mismatch",
+                    Obj
+                        [
+                            "element", Int id
+                            "section", Int section
+                            "component", Str bad.Component
+                            "actual", Num bad.Comparison.Actual
+                            "expected", Num bad.Comparison.Expected
+                            "delta", Num bad.Comparison.Delta
+                            "limit", Num bad.Comparison.Limit
+                        ]
+
+                    "original_errors", J.list issue details.Original
+                | Recalculated(checks, errors, accepted) ->
+                    "accepted", Bool accepted
+                    "mismatches", Int 0
+                    "original_errors", J.list (initial checks) details.Original
+                    "recalculated_errors", J.list issue errors
+            ]
+
+    let private recomputed =
+        function
+        | Some { Outcome = Recalculated(_, _, true) } -> true
+        | _ -> false
+
+    type private ReactionGroup =
+        {
+            Number: int
+            Title: string
+            Factors: float array option
+            Balance: BalanceResult
+            Retry: CombinationRecheck option
+        }
+
+    let private group item =
+        let result = item.Balance
         let joint (NodeId n, w) = compact w |> J.set "node" (Int n)
 
         Obj
             [
-                "id", Int id
-                "name", Str name
-                match factors with
-                | Some f -> "factors", J.nums f
+                "id", Int item.Number
+                "name", Str item.Title
+                match item.Factors with
+                | Some f ->
+                    "factors", J.nums f
+
+                    "source",
+                    Str(
+                        if recomputed item.Retry then
+                            "superposition_6"
+                        else
+                            "table_58"
+                    )
+
+                    match item.Retry with
+                    | Some details -> "recheck", recheck details
+                    | None -> ()
                 | None -> ()
                 "status", Str(if result.Issues.Length = 0 then "ok" else "failed")
                 "reactions", J.list joint result.Reactions
@@ -63,7 +140,13 @@ module Reactions =
     let private limits =
         "Тест обмена для линейной рамы КЭ 10 с одноосным поворотом сечений, без жёстких вставок и полужёстких узлов. Проверяются загружения и РСН. РСУ не проверяются."
 
-    let private verify folder warn =
+    let private verify folder note =
+        let mutable supported = true
+
+        let warn message =
+            supported <- false
+            note message
+
         let digest = Snapshot.capture folder
         let model, raw = J.read (folder </> "model.json"), J.read (folder </> "readback.json")
 
@@ -124,7 +207,7 @@ module Reactions =
             cases
             |> Array.mapi (fun idx rows ->
                 let result = Balance.analyze geometry rows (inputs[idx].ToArray()) Balance.caseRelative
-                idx + 1, names[idx + 1], None, result)
+                { Number = idx + 1; Title = names[idx + 1]; Factors = None; Balance = result; Retry = None })
 
         let combos =
             rsn
@@ -136,10 +219,15 @@ module Reactions =
                                 for item in inputs[i] -> { item with Action = Statics.scale w item.Action }
                     |]
 
-                let result = Balance.analyze geometry combined[idx] applied Balance.comboRelative
-                idx + 1, c.Name, Some c.Factors, result)
+                let verified =
+                    inputChecked
+                    && supported
+                    && Array.forall2 (fun factor r -> factor = 0. || r.Balance.Issues.Length = 0) c.Factors basic
 
-        let all = Array.append basic combos |> Array.map (fun (_, _, _, result) -> result)
+                let result, retry = CombinationBalance.analyze geometry cases c.Factors combined[idx] applied verified
+                { Number = idx + 1; Title = c.Name; Factors = Some c.Factors; Balance = result; Retry = retry })
+
+        let all = Array.append basic combos |> Array.map _.Balance
         let failed = (Array.filter (fun r -> r.Issues.Length > 0) all).Length
         let releases = all |> Array.collect _.Hinges
 
@@ -161,6 +249,7 @@ module Reactions =
                     "supports", Int geometry.Supports.Count
                     "cases", Int names.Count
                     "rsn", Int rsn.Length
+                    "rsn_recomputed", Int(combos |> Array.sumBy (fun r -> if recomputed r.Retry then 1 else 0))
                     "loads", Int loads.Length
                     "hinges", Int geometry.Releases.Length
                     "rotated", countWhere (fun bar -> bar.Angle <> 0.<deg>)

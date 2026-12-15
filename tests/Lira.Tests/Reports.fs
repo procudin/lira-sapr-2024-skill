@@ -139,6 +139,31 @@ let ``По плану выбираются оба вида сочетаний и
     equal hash (Files.hash existing)
 
 [<Fact>]
+let ``Отчёт указывает расчёт по загружениям только для перепроверенного РСН`` () =
+    use folder = new Folder()
+    let opts = prepare folder
+    let _, problems = Solve.postprocess opts
+    equal [] problems
+    let path = Path.Combine(opts.Results, "reactions.json")
+    let data = J.read path
+    let items = J.array "rsn" data
+    let chosen = J.int "id" items[0]
+    items[0] <- J.set "source" (Str "superposition_6") items[0]
+    J.atomic path (J.set "rsn" (Arr items) data)
+    let report = Report.load opts.Results
+
+    let highlighted =
+        J.array "groups" report
+        |> Array.filter (J.has "reactionSource")
+        |> Array.exactlyOne
+
+    equal
+        ("rsn", chosen, Str "superposition_6")
+        (J.str "mode" highlighted, J.int "id" highlighted, highlighted["reactionSource"])
+
+    Assert.Contains("Реакции пересчитаны по загружениям таблицы 6", Report.document report)
+
+[<Fact>]
 let ``Ошибки реакции и суперпозиции сохраняются в отчёте, ошибочные реакции не показываются`` () =
     use folder = new Folder()
     let opts = prepare folder

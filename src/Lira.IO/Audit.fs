@@ -17,7 +17,7 @@ module Audit =
         let graph = Connectivity<NodeId>()
         let segments = Array.init 3 (fun _ -> ResizeArray<ElementId * NodeId * NodeId>())
         let lengths = ResizeArray<float<m>>()
-        let mutable skew = 0
+        let skew = ResizeArray<ElementId * NodeId * NodeId>()
 
         for ElementId eid as key, ids in bars do
             let a, b = ids[0], ids[1]
@@ -39,12 +39,14 @@ module Audit =
                     |> Array.filter (fun (_, v) -> abs v > Mesh.epsilon)
                 with
                 | [| i, _ |] -> segments[i].Add(key, a, b)
-                | _ -> skew <- skew + 1
+                | _ -> skew.Add(key, a, b)
 
-        if skew > 0 then
-            audit.Warn "partial_intersection_check" $"Наклонных стержней {skew}. Пересечения с ними не проверены."
+        let axial = segments |> Array.map _.ToArray()
+        Geometry.orthogonal nodes axial audit.Error
 
-        Geometry.orthogonal nodes (segments |> Array.map _.ToArray()) audit.Error
+        if skew.Count > 0 then
+            Inclined.check nodes axial (skew.ToArray()) audit.Error
+
         audit.Assignments elements
         let supports = audit.Restraints nodes
         let isolated = nodes.Keys |> Seq.filter (graph.Contains >> not) |> Array.ofSeq
@@ -96,7 +98,7 @@ module Audit =
             supports.Count
             components.Length
             isolated.Length
-            [ "lengthsM", sizes; "skewCount", Int skew ]
+            [ "lengthsM", sizes; "skewCount", Int skew.Count ]
 
     let private slab (audit: AuditTables) =
         let nodes = audit.Nodes()

@@ -75,25 +75,30 @@ module Superposition =
         pown 10. power
 
     /// Складываются только одноимённые компоненты одной точки в единицах её CSV.
-    let compareComponent
+    let inline internal compareBy
         (CsvTable output as table)
         millimetres
-        (terms: struct (float * float array) array)
-        column
+        (terms: struct (float * 'row) array)
+        (select: 'row -> float<'u>)
         actual
         =
         let raw = CsvTable(if output = 23 then 5 else 6)
-        let expected = terms |> Accurate.sumBy (fun struct (k, row) -> k * row[column])
-        let delta = abs (expected - actual) |> finite "разности усилий"
+        let expected = terms |> Accurate.sumBy (fun struct (k, row) -> k * select row)
+        let delta = abs (expected - actual) |> float |> finite "разности усилий"
 
         let tolerance enlarged =
             let error =
                 terms
                 |> Accurate.sumBy (fun struct (w, row) ->
-                    let v = row[column]
+                    let v = float (select row)
                     abs w * (if enlarged && v = 0. then 1e-4 else step raw v))
 
-            let last = if enlarged && actual = 0. then 2e-4 else step table actual
+            let last =
+                if enlarged && actual = 0.0<_> then
+                    2e-4
+                else
+                    step table (float actual)
+
             finite "допуске" (error + last + 1e-12)
 
         let limit = tolerance false
@@ -106,10 +111,15 @@ module Superposition =
 
         let limited = delta > limit && delta <= widened
 
-        {
-            Expected = expected
-            Actual = actual
-            Delta = delta
-            Limit = (if limited then widened else limit)
-            ZeroLimited = limited
-        }
+        struct (expected,
+                {
+                    Expected = float expected
+                    Actual = float actual
+                    Delta = delta
+                    Limit = (if limited then widened else limit)
+                    ZeroLimited = limited
+                })
+
+    let compareComponent table millimetres (terms: struct (float * float array) array) column actual =
+        let struct (_, comparison) = compareBy table millimetres terms (fun row -> row[column]) actual
+        comparison
