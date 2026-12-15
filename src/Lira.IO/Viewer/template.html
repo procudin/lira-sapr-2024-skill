@@ -76,9 +76,9 @@ table{font-size:9px}th,td{padding:4px}th small{font-size:9px}tr,.box:not(.record
 <select id="projection" aria-label="Проекция"><option>XZ</option><option>YZ</option><option>XY</option><option value="3D">3D</option></select>
 <button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button>
 <button id="home">Вписать</button></div></div>
-<div id="orbit" class="tools" hidden><label class="inline">Азимут<input id="az" type="range" min="-180" max="180" value="34"></label>
-<label class="inline">Наклон<input id="tilt" type="range" min="-89" max="89" value="25"></label></div>
-<canvas id="scene" aria-label="Схема в выбранной проекции. Для точного выбора используйте строку поиска или таблицу."></canvas>
+<div id="orbit" class="tools"><label class="inline">Азимут<input id="az" type="range" min="-180" max="180" step="0.1" value="34"></label>
+<label class="inline">Наклон<input id="tilt" type="range" min="-90" max="90" step="0.1" value="25"></label></div>
+<canvas id="scene" aria-label="Схема в выбранной проекции" aria-describedby="navigation"></canvas>
 <div class="legend"><span class="neg"><b>●</b> Минус</span><span class="pos"><b>●</b> Плюс</span>
 <span>● Ноль</span><span>□ Связи</span><span id="hingeLegend" hidden>○ Шарнир My</span><span style="color:#1460bf">◆ Выбор</span><span id="legend"></span></div>
 <div class="inside"><div class="tools">
@@ -87,7 +87,7 @@ table{font-size:9px}th,td{padding:4px}th small{font-size:9px}tr,.box:not(.record
 <button id="auto">Авто</button>
 <label class="inline"><input id="labels" type="checkbox" checked>Номера</label>
 </div><p id="explain" class="desc"></p>
-<p class="desc">Колесо меняет масштаб, перетаскивание смещает схему. Для совпадающих проекций выбирайте объект по номеру.</p></div>
+<p id="navigation" class="desc">Зажмите правую кнопку для вращения, колесо для перемещения. Прокрутка меняет масштаб, двойной щелчок колесом вписывает схему. Левая кнопка выбирает объект.</p></div>
 </section>
 <section class="box"><div class="paneltop row"><h2 id="peakTitle"></h2><small id="peakCount"></small></div>
 <div class="inside"><div id="extrema"></div><div id="chosen" class="row"><h2 id="itemTitle"></h2><small id="selectedVal"></small></div>

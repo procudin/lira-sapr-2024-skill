@@ -47,6 +47,16 @@ dotnet publish src/Lira.Cli/Lira.Cli.fsproj -c Release -r win-x64 --self-contain
 
 Для сборки под установленную .NET Runtime 10 x64 укажи `--self-contained false`.
 
+### Проверка HTML-просмотрщика
+
+Для изменений управления схемой после сборки запусти браузерные тесты на Node.js 22+ с установленным Edge. Один раз установи `playwright-core` в рабочую папку. Тесты открывают локальный отчёт по раме из `Fixtures/Hinged` в отдельном профиле Edge. Для просмотра готового HTML эти зависимости не нужны.
+
+```powershell
+npm install --prefix work/viewer --no-save --no-package-lock --ignore-scripts playwright-core@1.66.0
+$env:NODE_PATH = Join-Path $PWD 'work/viewer/node_modules'
+node --test tests/Viewer.test.cjs
+```
+
 ## Перед завершением работы
 
 1. После изменения кода или тестов запусти из корня репозитория `dotnet test Lira.slnx -c Release` с .NET SDK 10. Убедись, что тесты найдены и прошли. Проверяй предметную логику в `tests/Lira.Tests` с xUnit и при необходимости FsCheck. Сохранённая выгрузка `Fixtures/Hinged` относится к учебной раме 4 м, без данных пользовательских проектов.

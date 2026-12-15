@@ -25,6 +25,15 @@ function scope(g){return (g.mode==='rsu'?'Все строки РСУ':g.id+(g.na
 let group, sets, isU, isR, keys, base, idx, key, values, subset=[], picked, page=0, disps, allById;
 let peaks=[], colored, maxAbs=0, camera={zoom:1,x:0,y:0}, screens, screenBars;
 const canvas=$('scene'),ctx=canvas.getContext('2d');
+// Центр вращения и автоматический масштаб перемещений не зависят от ракурса.
+const extents=[1,2,3].map(i=>{
+ let min=Infinity,max=-Infinity;
+ for(const p of D.nodes){min=Math.min(min,p[i]);max=Math.max(max,p[i])}
+ return {center:(min+max)/2,size:max-min};
+});
+const pivot=extents.map(e=>e.center),span3D=Math.max(...extents.map(e=>e.size))||1;
+const inset=w=>w<430?45:55;
+const screenCenter=w=>(w+inset(w))/2;
 const mean=pts=>[0,1,2].map(j=>pts.reduce((x,p)=>x+p[j],0)/pts.length);
 let regions=[];
 const cells=plate?D.bars.map(([no,t,...ids])=>{
@@ -282,7 +291,9 @@ function renderRows(){
 function draw(){
  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
  const d=Math.min(3,window.devicePixelRatio||1);
- canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);
+ const width=Math.round(w*d),height=Math.round(h*d);
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
  const view=$('projection').value,az=+$('az').value*Math.PI/180,tilt=+$('tilt').value*Math.PI/180;
  const c=Math.cos(az),s=Math.sin(az),st=Math.sin(tilt),ct=Math.cos(tilt);
  function project(x,y,z){
@@ -305,17 +316,29 @@ function draw(){
  }
  const can=deltas.size===nodes.size,show=can&&$('deformed').checked;
  $('deformed').disabled=!can;$('scale').disabled=$('auto').disabled=!show;
- const span=Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2])||1;
+ const span=view==='3D'?span3D:Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2])||1;
  const auto=maxMove?+(0.075*span/maxMove).toPrecision(3):1;
  const manual=number('scale'),mult=manual>0&&manual<=1e100?manual:auto;
  $('scale').placeholder='Авто';
  const moved=new Map();
  if(show)for(const [id,p] of orig){const q=p.map((v,i)=>v+deltas.get(id)[i]*mult);add(q);moved.set(id,q)}
- const bx=bounds[1]-bounds[0],by=bounds[3]-bounds[2],ox=(bounds[0]+bounds[1])/2,oy=(bounds[2]+bounds[3])/2;
- const inset=w<430?45:55;
- const fit=Math.min((w-85-inset)/(bx||1e-22),(h-84)/(by||1e-22))*camera.zoom;
- function point(p){return [(w+inset)/2+(p[0]-ox)*fit+camera.x,h/2+(p[1]-oy)*fit+camera.y,p[2]]}
- screens=new Map();for(const [id,p] of (show?moved:orig))screens.set(id,point(p));
+ const [ox,oy]=project(...pivot);
+ // Вписываем один раз. При вращении меняется проекция, но не число пикселей на метр.
+ const frame=camera.frame;
+ const scale=show?(manual||'auto'):0;
+ if(!frame||frame.w!==w||frame.h!==h||frame.group!==group||frame.scale!==scale){
+   const bx=2*Math.max(ox-bounds[0],bounds[1]-ox),by=2*Math.max(oy-bounds[2],bounds[3]-oy);
+   const fit=Math.min(Math.max(1,w-85-inset(w))/bx,Math.max(1,h-84)/by);
+   camera.frame={w,h,group,scale,fit:Number.isFinite(fit)?fit:Math.min(w,h)/span3D};
+ }
+ const fit=camera.frame.fit*camera.zoom;
+ function point(p){return [screenCenter(w)+(p[0]-ox)*fit+camera.x,h/2+(p[1]-oy)*fit+camera.y,p[2]]}
+ const positions=show?moved:orig,anchor=drag?.anchor;
+ if(anchor){
+   const [x,y]=point(positions.get(anchor.id));
+   camera.x+=anchor.x-x;camera.y+=anchor.y-y;
+ }
+ screens=new Map();for(const [id,p] of positions)screens.set(id,point(p));
  const byDepth=[...D.bars].sort((a,b)=>screens.get(b[2])[2]+screens.get(b[3])[2]-screens.get(a[2])[2]-screens.get(a[3])[2]);
  function line(a,b,color,width){ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
  function dot(p,r,color,outline){
@@ -426,6 +449,10 @@ function draw(){
     for(const [id,p,q] of screenBars)if(marked||id===selected)label((p[0]+q[0])/2+7,(p[1]+q[1])/2-11,id,id===selected?'#114da0':'#29465f');
  }
  }
+ if(anchor){
+   ctx.fillStyle='#141b20';ctx.fillRect(anchor.x-4,anchor.y-4,8,8);
+   ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(anchor.x-4,anchor.y-4,8,8);
+ }
  const origin=[42,h-41];
  for(const [axis,x,y,z,color] of [['X',1,0,0,'#ac4528'],['Y',0,1,0,'#007366'],['Z',0,0,1,'#305db2']]){
     const [dx,dy]=project(x,y,z);if(Math.hypot(dx,dy)<.1)continue;
@@ -439,6 +466,14 @@ function draw(){
        (view==='XY'?'Для показа смещений по Z выберите 3D.':show?'Пунктиром показана исходная сетка.':''));
  }else text('explain',show?'Перемещения ×'+num(mult)+'. Пунктиром показана исходная геометрия. Прямые соединяют смещённые узлы и не описывают изгиб между ними.':
    !can?'Исходная геометрия. Для смещённой схемы нужны полные X, Y, Z и известные единицы перемещений и координат.':'Исходная геометрия без смещений.');
+}
+function nearestNode(x,y,available){
+ let best,dist=14;
+ for(const [id,p] of screens){
+   const n=Math.hypot(x-p[0],y-p[1]);
+   if(n<=dist&&(!available||available.has(id))){best={id,x:p[0],y:p[1]};dist=n}
+ }
+ return best;
 }
 function hit(x,y){
  let id,dist=14;
@@ -454,9 +489,7 @@ function hit(x,y){
    }
  }
  if(isU){
-   for(const [k,p] of screens){
-     const n=Math.hypot(x-p[0],y-p[1]);if(n<=dist&&allById.has(k)){id=k;dist=n}
-   }
+   id=nearestNode(x,y,allById)?.id??id;
  }else if(!plate){
    for(const [k,p,q] of screenBars){
      const dx=q[0]-p[0],dy=q[1]-p[1];
@@ -471,34 +504,92 @@ function hit(x,y){
    choose(options.reduce((a,b)=>Math.abs(at(b)??0)>Math.abs(at(a)??0)?b:a));
  }
 }
-let drag=null;
-canvas.onpointerdown=e=>{
- if(e.button!==0)return;
- canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:camera.x,b:camera.y};
-};
-canvas.onpointermove=e=>{if(drag){
- camera.x=drag.a+e.clientX-drag.x;camera.y=drag.b+e.clientY-drag.y;draw()
-}};
-canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{
- if(!drag)return;
- const box=canvas.getBoundingClientRect();
- if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)hit(e.clientX-box.left,e.clientY-box.top);
- drag=null;
-};
+const projection=$('projection'),azimuth=$('az'),elevation=$('tilt');
+const presets={XZ:[0,0],YZ:[90,0],XY:[0,90]};
+const angles=()=>[+azimuth.value,+elevation.value];
+let orbit=angles();
+function orient(az,tilt){
+ azimuth.value=az;elevation.value=tilt;
+}
+function rotate(){
+ projection.value='3D';orbit=angles();draw();
+}
+function home(){camera={zoom:1,x:0,y:0};draw()}
 function zoom(factor,x=0,y=0){
  const z=Math.min(80,Math.max(.25,camera.zoom*factor)),t=z/camera.zoom;
- camera={x:x+(camera.x-x)*t,y:y+(camera.y-y)*t,zoom:z};draw()
+ camera.x=x+(camera.x-x)*t;camera.y=y+(camera.y-y)*t;camera.zoom=z;
+ draw();
 }
-canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2)};
+let drag=null,middleClick=null;
+// Отключаем меню и автопрокрутку браузера только внутри схемы.
+canvas.oncontextmenu=canvas.onauxclick=e=>e.preventDefault();
+canvas.onmousedown=e=>{if(e.button!==0)e.preventDefault()};
+canvas.onpointerdown=e=>{
+ if(drag||e.button<0||e.button>2)return;
+ if(e.button!==0)e.preventDefault();
+ canvas.setPointerCapture(e.pointerId);
+ const action=e.button===2&&!e.shiftKey?(e.ctrlKey?'zoom':'orbit'):'pan';
+ const [az,tilt]=angles();
+ const anchor=action==='orbit'&&e.altKey?nearestNode(e.offsetX,e.offsetY):null;
+ drag={id:e.pointerId,button:e.button,action,anchor,x:e.clientX,y:e.clientY,az,tilt,
+       left:camera.x,top:camera.y,zoom:camera.zoom,moved:false};
+ if(anchor)draw();
+};
+canvas.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+ drag.moved=true;middleClick=null;
+ if(drag.action==='orbit'){
+   const az=drag.az-dx*.4;
+   orient(az-360*Math.floor((az+180)/360),Math.max(-90,Math.min(90,drag.tilt+dy*.4)));
+   rotate();
+ }else if(drag.action==='zoom'){
+   const box=canvas.getBoundingClientRect();
+   zoom(drag.zoom/camera.zoom*Math.exp(-dy*.01),drag.x-box.left-screenCenter(box.width),drag.y-box.top-box.height/2);
+ }else{
+   camera.x=drag.left+dx;camera.y=drag.top+dy;draw();
+ }
+};
+function stopDrag(){
+ const anchored=drag?.anchor;drag=null;
+ if(anchored)draw();
+}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ if(drag?.id===e.pointerId)stopDrag();
+};
+canvas.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const {button,moved}=drag;stopDrag();
+ if(moved||button!==e.button)return;
+ const x=e.clientX,y=e.clientY;
+ if(button===1){
+   if(middleClick&&e.timeStamp-middleClick.time<500&&Math.hypot(x-middleClick.x,y-middleClick.y)<5){
+     middleClick=null;home();
+   }else middleClick={x,y,time:e.timeStamp};
+ }else{
+   middleClick=null;
+   if(button===0){
+     const box=canvas.getBoundingClientRect();
+     hit(x-box.left,y-box.top);
+   }
+ }
+};
+canvas.onwheel=e=>{
+ e.preventDefault();
+ if(!e.deltaY||drag)return;
+ const step=e.shiftKey?1.05:1.2;
+ zoom(e.deltaY<0?step:1/step,e.offsetX-screenCenter(canvas.clientWidth),e.offsetY-canvas.clientHeight/2);
+};
 $('plus').onclick=()=>zoom(1.3);$('minus').onclick=()=>zoom(1/1.3);
-$('home').onclick=()=>{camera={zoom:1,x:0,y:0};draw()};
+$('home').onclick=home;
 if(plate)options('projection',[['XY','XY'],['3D','3D']]);
-$('projection').value=D.label===5?'3D':plate?'XY':'XZ';
-$('projection').onchange=()=>{$('orbit').hidden=$('projection').value!=='3D';$('home').onclick()};
-$('orbit').hidden=D.label!==5;
+projection.value=D.label===5?'3D':plate?'XY':'XZ';
+orient(...(presets[projection.value]||orbit));
+projection.onchange=()=>{orient(...(presets[projection.value]||orbit));home()};
+azimuth.oninput=elevation.oninput=rotate;
 $('labels').checked=D.nodes.length<=80;
-for(const id of ['az','tilt','scale','deformed','labels'])$(id).oninput=draw;
+for(const id of ['scale','deformed','labels'])$(id).oninput=draw;
 $('auto').onclick=()=>{$('scale').value='';$('deformed').checked=true;draw()};
 $('mode').onchange=newMode;$('variant').onchange=newVariant;$('kind').onchange=newKind;
 $('component').onchange=newComponent;
