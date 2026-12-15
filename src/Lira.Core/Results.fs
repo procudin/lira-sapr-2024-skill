@@ -28,6 +28,8 @@ module Components =
         | PlateForce -> plates
 
 type Selected = { Row: int; Cases: int array; Column: int; Response: float array }
+
+[<Struct>]
 type Comparison = { Expected: float; Actual: float; Delta: float; Limit: float; ZeroLimited: bool }
 
 module Superposition =
@@ -73,16 +75,23 @@ module Superposition =
         pown 10. power
 
     /// Складываются только одноимённые компоненты одной точки в единицах её CSV.
-    let compare (CsvTable output as table) millimetres (terms: (float * float) array) actual =
+    let compareComponent
+        (CsvTable output as table)
+        millimetres
+        (terms: struct (float * float array) array)
+        column
+        actual
+        =
         let raw = CsvTable(if output = 23 then 5 else 6)
-        let expected = terms |> Seq.map (fun (k, v) -> k * v) |> Accurate.sum
+        let expected = terms |> Accurate.sumBy (fun struct (k, row) -> k * row[column])
         let delta = abs (expected - actual) |> finite "разности усилий"
 
         let tolerance enlarged =
             let error =
                 terms
-                |> Seq.map (fun (w, v) -> abs w * (if enlarged && v = 0. then 1e-4 else step raw v))
-                |> Accurate.sum
+                |> Accurate.sumBy (fun struct (w, row) ->
+                    let v = row[column]
+                    abs w * (if enlarged && v = 0. then 1e-4 else step raw v))
 
             let last = if enlarged && actual = 0. then 2e-4 else step table actual
             finite "допуске" (error + last + 1e-12)

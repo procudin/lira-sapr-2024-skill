@@ -129,6 +129,8 @@ type CsvTable = CsvTable of int
 type Vec3<[<Measure>] 'u> = { X: float<'u>; Y: float<'u>; Z: float<'u> }
 
 type Position = Vec3<m>
+
+[<Struct>]
 type Wrench = { Force: Vec3<kN>; Moment: Vec3<kN m> }
 
 module Vector =
@@ -145,31 +147,85 @@ module Vector =
 
 /// Суммирование через неперекрывающиеся частичные суммы, в том числе при смене знаков.
 module Accurate =
+    // FastTwoSum. Сначала большее по модулю число, чтобы восстановить остаток округления.
+    let inline private split (x: float<'u>) (y: float<'u>) =
+        let struct (a, b) = if abs x < abs y then struct (y, x) else struct (x, y)
+        let hi = a + b
+        struct (hi, b - (hi - a))
+
+    let inline private finish (result: float<'u>) =
+        require (Double.IsFinite(float result)) "Переполнение суммы."
+        result
+
+    // Те же частичные суммы, что и в sum, от меньших к большим.
+    // При нулевом остатке дополнительное сложение меняет максимум знак нуля.
+    let internal three (a: float<'u>) b c =
+        let struct (ab, lo) = split b a
+        let struct (c', lo1) = split c lo
+        let struct (hi, lo2) = split c' ab
+        finish (((0.0<_> + lo1) + lo2) + hi)
+
+    let private add (parts: ResizeArray<float<'u>>) value =
+        let mutable x = value
+        let mutable n = 0
+
+        for i = 0 to parts.Count - 1 do
+            let struct (hi, lo) = split x parts[i]
+
+            if lo <> 0.0<_> then
+                parts[n] <- lo
+                n <- n + 1
+
+            x <- hi
+
+        parts.RemoveRange(n, parts.Count - n)
+        parts.Add x
+
+    let private total (parts: ResizeArray<float<'u>>) =
+        let mutable result = 0.0<_>
+
+        for part in parts do
+            result <- result + part
+
+        finish result
+
     let sum (values: seq<float<'u>>) =
         let parts = ResizeArray<float<'u>>()
 
         for v in values do
-            let mutable x = v
-            let mutable n = 0
+            add parts v
 
-            for i = 0 to parts.Count - 1 do
-                let y = parts[i]
-                let a, b = if abs x < abs y then y, x else x, y
-                let hi = a + b
-                let lo = b - (hi - a)
+        total parts
 
-                if lo <> 0.0<_> then
-                    parts[n] <- lo
-                    n <- n + 1
+    // Пока суммы точны, в разложении только одно число. Буфер понадобится при первом ненулевом остатке.
+    let rec private accumulate (project: 'a -> float<'u>) (values: 'a array) index high =
+        if index = values.Length then
+            finish (0.0<_> + high)
+        else
+            let struct (hi, lo) = split (project values[index]) high
 
-                x <- hi
+            if lo = 0.0<_> then
+                accumulate project values (index + 1) hi
+            else
+                let parts = ResizeArray<float<'u>>()
+                parts.Add lo
+                parts.Add hi
 
-            parts.RemoveRange(n, parts.Count - n)
-            parts.Add x
+                for i = index + 1 to values.Length - 1 do
+                    add parts (project values[i])
 
-        let result = Seq.sum parts
-        require (Double.IsFinite(float result)) "Переполнение суммы."
-        result
+                total parts
+
+    /// У концов стержня и в коротких сочетаниях промежуточный буфер не нужен.
+    let internal sumBy (project: 'a -> float<'u>) (values: 'a array) =
+        match values.Length with
+        | 0 -> 0.0<_>
+        | 1 -> finish (0.0<_> + project values[0])
+        | 2 ->
+            let struct (hi, lo) = split (project values[1]) (project values[0])
+            finish ((0.0<_> + lo) + hi)
+        | 3 -> three (project values[0]) (project values[1]) (project values[2])
+        | _ -> accumulate project values 1 (project values[0])
 
 type Measurements = { Geometry: int; Sections: int; Displacements: int; Force: int; ForceLength: int; Loads: int }
 

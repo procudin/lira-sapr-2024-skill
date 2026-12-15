@@ -13,6 +13,8 @@
     <Content Include="../../references/*.json" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Fixtures/Hinged/*" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="Support.fs" />
+    <Compile Include="../../benchmarks/Lira.Benchmarks/Frames.fs" Link="BenchmarkFrames.fs" />
+    <Compile Include="Numerics.fs" />
     <Compile Include="Loads.fs" />
     <Compile Include="ExportPlans.fs" />
     <Compile Include="Differences.fs" />

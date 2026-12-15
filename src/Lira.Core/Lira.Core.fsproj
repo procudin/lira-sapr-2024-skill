@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Lira.Tests" />
     <Compile Include="Domain.fs" />
     <Compile Include="Loads.fs" />
     <Compile Include="LoadMatching.fs" />
@@ -7,6 +8,7 @@
     <Compile Include="Mesh.fs" />
     <Compile Include="Tables.fs" />
     <Compile Include="Results.fs" />
+    <Compile Include="Rotation.fs" />
     <Compile Include="Statics.fs" />
     <Compile Include="Balance.fs" />
     <Compile Include="Geometry.fs" />

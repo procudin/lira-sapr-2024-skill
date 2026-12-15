@@ -2,7 +2,6 @@ namespace Lira
 
 open System
 
-type Basis = { Ex: Vec3<1>; Ey: Vec3<1>; Ez: Vec3<1> }
 type Member = { Start: NodeId; Finish: NodeId; Length: float<m>; Basis: Basis; Angle: float<deg> }
 type Release = { Member: ElementId; AtEnd: bool; Rotation: Axis }
 type Support = { Translation: bool * bool * bool; Rotation: bool * bool * bool }
@@ -60,21 +59,28 @@ module Statics =
         let length, basis = axes points[a] points[b] angle
         { Start = a; Finish = b; Length = length; Basis = basis; Angle = angle }
 
-    let private sumVec (data: Vec3<'u> array) =
-        Vector.make
-            (data |> Seq.map _.X |> Accurate.sum)
-            (data |> Seq.map _.Y |> Accurate.sum)
-            (data |> Seq.map _.Z |> Accurate.sum)
-
-    let rotate basis (v: Vec3<'u>) =
-        sumVec [| Vector.scale v.X basis.Ex; Vector.scale v.Y basis.Ey; Vector.scale v.Z basis.Ez |]
+    let rotate basis (v: Vec3<'u>) = Rotation.apply basis v
 
     let zero = { Force = Vector.make 0.<kN> 0.<kN> 0.<kN>; Moment = Vector.make 0.<kN m> 0.<kN m> 0.<kN m> }
     let scale k (w: Wrench) = { Force = Vector.scale k w.Force; Moment = Vector.scale k w.Moment }
 
-    let sum (data: Wrench seq) =
-        let values = Array.ofSeq data
-        { Force = values |> Array.map _.Force |> sumVec; Moment = values |> Array.map _.Moment |> sumVec }
+    let inline private totals force moment (data: Wrench array) =
+        {
+            Force =
+                Vector.make
+                    (Accurate.sumBy (fun (w: Wrench) -> force w.Force.X) data)
+                    (Accurate.sumBy (fun (w: Wrench) -> force w.Force.Y) data)
+                    (Accurate.sumBy (fun (w: Wrench) -> force w.Force.Z) data)
+            Moment =
+                Vector.make
+                    (Accurate.sumBy (fun (w: Wrench) -> moment w.Moment.X) data)
+                    (Accurate.sumBy (fun (w: Wrench) -> moment w.Moment.Y) data)
+                    (Accurate.sumBy (fun (w: Wrench) -> moment w.Moment.Z) data)
+        }
+
+    let internal sumArray data = totals id id data
+    let internal sumAbs data = totals abs abs data
+    let sum (data: Wrench seq) = data |> Array.ofSeq |> sumArray
 
     let transfer (offset: Position) (w: Wrench) = { w with Moment = Vector.add w.Moment (Vector.cross offset w.Force) }
 
@@ -87,10 +93,16 @@ module Statics =
         |> scale (if atEnd then -1. else 1.)
 
     let values (w: Wrench) =
-        Array.append (Vector.values w.Force |> Array.map float) (Vector.values w.Moment |> Array.map float)
+        [|
+            float w.Force.X
+            float w.Force.Y
+            float w.Force.Z
+            float w.Moment.X
+            float w.Moment.Y
+            float w.Moment.Z
+        |]
 
     let components = [| "FX"; "FY"; "FZ"; "MX"; "MY"; "MZ" |]
-    let absValues (w: Wrench) = { Force = Vector.map abs w.Force; Moment = Vector.map abs w.Moment }
 
     let maxAbs (w: Wrench) (v: Wrench) =
         let largest a b = Vector.make (max (abs a.X) (abs b.X)) (max (abs a.Y) (abs b.Y)) (max (abs a.Z) (abs b.Z))

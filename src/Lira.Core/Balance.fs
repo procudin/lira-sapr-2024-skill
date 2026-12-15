@@ -1,5 +1,8 @@
 namespace Lira
 
+open System.Collections.Generic
+
+[<Struct>]
 type Equilibrium = { Residual: Wrench; Tolerance: Wrench }
 
 type ReleaseCheck =
@@ -29,6 +32,8 @@ type BalanceResult =
     }
 
 module Balance =
+    type private NodeActions = { Point: Position; Terms: ResizeArray<Wrench> }
+
     let absolute =
         {
             Force = Vector.make 0.000035<kN> 0.000035<kN> 0.000035<kN>
@@ -42,62 +47,91 @@ module Balance =
     let analyze (geometry: FrameGeometry) (members: Map<ElementId, LocalCut array>) (inputs: Applied array) relative =
         let issues = ResizeArray<BalanceIssue>()
 
-        let balance where scale (terms: Wrench seq) =
-            let values = Array.ofSeq terms
-            let residual = Statics.sum values
-            let uncertainty = values |> Array.map Statics.absValues |> Statics.sum |> Statics.scale relative
-            let tolerance = Statics.sum [ Statics.scale scale absolute; uncertainty ]
+        let balance where scale values =
+            let residual = Statics.sumArray values
+            let uncertainty = Statics.sumAbs values |> Statics.scale relative
+            let tolerance = Statics.sumArray [| Statics.scale scale absolute; uncertainty |]
             let result = { Residual = residual; Tolerance = tolerance }
 
-            let bad =
-                Array.map3
-                    (fun key value limit -> if abs value > limit then Some key else None)
-                    Statics.components
-                    (Statics.values residual)
-                    (Statics.values tolerance)
-                |> Array.choose id
+            let exceeds (v: Vec3<'u>) (limit: Vec3<'u>) = abs v.X > limit.X || abs v.Y > limit.Y || abs v.Z > limit.Z
 
-            if bad.Length > 0 then
-                issues.Add(Imbalance(where, bad, result))
+            if
+                exceeds residual.Force tolerance.Force
+                || exceeds residual.Moment tolerance.Moment
+            then
+                let bad =
+                    Array.map3
+                        (fun key value limit -> if abs value > limit then Some key else None)
+                        Statics.components
+                        (Statics.values residual)
+                        (Statics.values tolerance)
+                    |> Array.choose id
+
+                issues.Add(Imbalance(where (), bad, result))
 
             result
 
-        let nodal = geometry.Points |> Map.map (fun _ _ -> ResizeArray<Wrench>())
-        let onBars = geometry.Members |> Map.map (fun _ _ -> ResizeArray<Wrench>())
+        // Повторный поиск ключей-структур в Map упаковывает их при каждом сравнении.
+        // Локальные индексы служат только для поиска. Порядок обхода по-прежнему задают Map.
+        let nodal = Dictionary<NodeId, NodeActions>(geometry.Points.Count)
+
+        geometry.Points
+        |> Map.iter (fun key p -> nodal.Add(key, { Point = p; Terms = ResizeArray() }))
+
+        let constraints = Dictionary<NodeId, Support>(geometry.Supports)
+        let sections = Dictionary<ElementId, LocalCut array>(members)
+        let onBars = Dictionary<ElementId, ResizeArray<Wrench>>()
 
         let external =
             inputs
             |> Array.map (fun load ->
                 match load.Target with
-                | AtNode node -> nodal[node].Add(Statics.scale -1. load.Action)
-                | OnMember e -> onBars[e].Add load.Action
+                | AtNode node -> nodal[node].Terms.Add(Statics.scale -1. load.Action)
+                | OnMember e ->
+                    match onBars.TryGetValue e with
+                    | true, actions -> actions.Add load.Action
+                    | _ ->
+                        if not (geometry.Members.ContainsKey e) then
+                            let (ElementId id) = e
+                            reject $"Нагрузка на отсутствующий КЭ {id}."
+
+                        let actions = ResizeArray<Wrench>()
+                        actions.Add load.Action
+                        onBars.Add(e, actions)
 
                 Statics.transfer load.Origin load.Action)
 
         let mutable barMax = Statics.zero
 
         for KeyValue(ElementId n as e, bar) in geometry.Members do
-            let cuts = members[e]
+            let cuts = sections[e]
             let start = Statics.endAction bar.Basis false cuts[0]
             let finish = Statics.endAction bar.Basis true (Array.last cuts)
-            nodal[bar.Start].Add start
-            nodal[bar.Finish].Add finish
-            let arm = Vector.sub geometry.Points[bar.Finish] geometry.Points[bar.Start]
+            let first = nodal[bar.Start]
+            let last = nodal[bar.Finish]
+            first.Terms.Add start
+            last.Terms.Add finish
+            let arm = Vector.sub last.Point first.Point
+
+            let transferred = Statics.transfer arm finish
 
             let actions =
-                seq {
-                    yield start
-                    yield Statics.transfer arm finish
-                    yield! onBars[e]
-                }
+                match onBars.TryGetValue e with
+                | false, _ -> [| start; transferred |]
+                | true, loads ->
+                    let terms = Array.zeroCreate (loads.Count + 2)
+                    terms[0] <- start
+                    terms[1] <- transferred
+                    loads.CopyTo(terms, 2)
+                    terms
 
-            let result = balance $"КЭ {n}" 1. actions
+            let result = balance (fun () -> $"КЭ {n}") 1. actions
             barMax <- Statics.maxAbs barMax result.Residual
 
         let hinges =
             geometry.Releases
             |> Array.map (fun hinge ->
-                let cuts = members[hinge.Member]
+                let cuts = sections[hinge.Member]
                 let index = if hinge.AtEnd then cuts.Length else 1
                 let mv = cuts[index - 1].Moment
 
@@ -117,31 +151,33 @@ module Balance =
         let reactions = ResizeArray<NodeId * Wrench>()
         let mutable nodeMax = Statics.zero
 
-        for KeyValue(NodeId n as key, terms) in nodal do
-            let support = geometry.Supports.TryFind key |> Option.defaultValue free
+        for KeyValue(NodeId n as key, _) in geometry.Points do
+            let support = constraints.GetValueOrDefault(key, free)
+            let actions = nodal[key].Terms.ToArray()
 
             if support <> free then
-                reactions.Add(key, Statics.sum terms |> Statics.select true support)
+                reactions.Add(key, Statics.sumArray actions |> Statics.select true support)
 
-            let result =
-                terms
-                |> Seq.map (Statics.select false support)
-                |> balance $"Свободные компоненты узла {n}" 1.
+                for i = 0 to actions.Length - 1 do
+                    actions[i] <- Statics.select false support actions[i]
+
+            let result = balance (fun () -> $"Свободные компоненты узла {n}") 1. actions
 
             nodeMax <- Statics.maxAbs nodeMax result.Residual
 
         let supports =
             reactions
-            |> Seq.map (fun (n, w) -> Statics.transfer geometry.Points[n] w)
+            |> Seq.map (fun (n, w) -> Statics.transfer nodal[n].Point w)
             |> Array.ofSeq
 
-        let result = balance "Рама" (max 1. (float supports.Length)) (Array.append external supports)
+        let result =
+            balance (fun () -> "Рама") (max 1. (float supports.Length)) (Array.append external supports)
 
         {
             Reactions = reactions.ToArray()
             Hinges = hinges
-            External = Statics.sum external
-            SupportSum = Statics.sum supports
+            External = Statics.sumArray external
+            SupportSum = Statics.sumArray supports
             Total = result
             FreeMaximum = nodeMax
             MemberMaximum = barMax

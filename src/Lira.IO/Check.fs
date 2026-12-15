@@ -201,9 +201,10 @@ module Check =
                     )
 
                 let compare (stats: Totals) table label index (values: float array) weights =
+                    let terms = weights |> Array.map (fun (id, k) -> struct (k, src[id]))
+
                     for j in 0 .. fields.Length - 1 do
-                        let terms = weights |> Array.map (fun (id, k) -> k, src[id][j])
-                        let value = Superposition.compare (CsvTable table) mm terms values[j]
+                        let value = Superposition.compareComponent (CsvTable table) mm terms j values[j]
                         stats.Add j value
 
                         if value.ZeroLimited || value.Delta > value.Limit then

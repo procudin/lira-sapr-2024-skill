@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Lira.IO/Lira.IO.fsproj" />
+    <Compile Include="Frames.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Lira.Benchmarks/Lira.Benchmarks.fsproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Lira.Core/Lira.Core.fsproj" />
     <Project Path="src/Lira.IO/Lira.IO.fsproj" />
