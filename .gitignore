@@ -7,16 +7,18 @@
 *.lir.*.json
 *.csv
 *.html
+!/src/Lira.IO/Viewer/template.html
+!/tests/Lira.Tests/Fixtures/Hinged/*.csv
 *.zip
 *.log
 *.tmp
 
 # Среда разработки
-__pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-.coverage
+bin/
+obj/
+TestResults/
+*.user
+.vs/
 .env
 .env.*
 .vscode/

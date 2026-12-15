@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Lira.Core/Lira.Core.fsproj" />
+    <Compile Include="Installation.fs" />
+    <Compile Include="Dispatch.fs" />
+    <Compile Include="Session.fs" />
+    <Compile Include="Desktop.fs" />
+  </ItemGroup>
+</Project>

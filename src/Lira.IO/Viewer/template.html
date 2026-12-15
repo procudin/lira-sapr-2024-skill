@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Результаты · ЛИРА-САПР 2024</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e47;--muted:#51677a;--line:#d8e2eb;--p:#006c67;--n:#b44224;--bg:#f1f5f8;--accent:#1460bf}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}main{max-width:1550px;margin:auto;padding:26px 3.2vw 36px}
+header,.row,.tools,.legend,.foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row,.foot{justify-content:space-between}header{margin-bottom:18px}
+.eyebrow{font-weight:700;font-size:12px;letter-spacing:1.55px;color:var(--p)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.4vw,32px);line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.6px}
+h2{font-size:17px;font-weight:650}h3{font-size:14px;font-weight:650;margin:12px 0 7px}
+small,.small,.legend,footer,.foot,.desc{font-size:12px;color:var(--muted)}
+#meta{font-weight:550;color:var(--muted)}.box{background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}
+.tools{gap:9px;align-items:flex-end}.filters{display:grid;grid-template-columns:1fr 2fr 1fr 1fr;gap:12px;padding:13px 18px}
+label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px;font-weight:550;min-width:0}
+button,input,select{min-width:0;font:inherit;color:var(--ink);border:1px solid #c7d4df;border-radius:7px;background:white;padding:7px 10px;min-height:35px}
+select,input{font-size:14px;font-weight:500;max-width:100%}select,button,summary{cursor:pointer}button{font-weight:550}
+button:not(:disabled):hover,.click:hover{background:#e8f4f3;color:#035956}button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #4592f6;outline-offset:1px}button.primary{color:white;background:#006961;border-color:transparent}
+button.primary:hover{background:#004e49;color:white}label.inline{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-height:35px}
+input[type=checkbox]{accent-color:var(--p);min-height:14px;margin:0}input[type=range]{accent-color:var(--p);width:105px;padding:0;min-height:22px}
+input[type=number]{width:106px}#scale{width:96px}#find{width:125px}
+.warn{padding:9px 16px;margin:11px 0;background:#fff2da;border:1px solid #e8cf99;border-radius:8px;color:#744817}
+#subtitle{padding:8px 18px 0;overflow-wrap:anywhere}.panels{display:grid;grid-template-columns:minmax(0,1.88fr) minmax(340px,1fr);gap:15px;margin:15px 0}
+.paneltop,.inside,.tabletop{padding:14px 18px}.paneltop{border-bottom:1px solid var(--line)}.inside{padding-top:10px}
+#scene{display:block;width:100%;height:clamp(335px,45vh,575px);cursor:crosshair;touch-action:none;background:
+linear-gradient(#e9eff4 1px,transparent 1px),linear-gradient(90deg,#e9eff4 1px,transparent 1px),#fbfcfe;background-size:28px 28px}
+#scene:active{cursor:grabbing}.legend{gap:12px;padding:7px 17px;border-block:1px solid var(--line);background:#fafcfd}
+.pos{color:var(--p)}.neg{color:var(--n)}.strong{font-weight:700}.legend b{font-size:15px}
+#orbit{padding:8px 18px;background:#fafcfd}.inside .desc{margin-top:7px}
+#extrema{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 0}
+#extrema button{text-align:left;padding:8px 10px;display:grid;gap:1px;background:#f5f8fb;overflow-wrap:anywhere;border-color:#e0e9ef}
+#extrema strong{font-size:17px}#extrema button:last-child{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#extrema button:hover{border-color:var(--p)}#chosen{padding-top:12px;margin:12px 0 2px;border-top:1px solid var(--line)}
+#loc{font-size:13px;width:100%;line-height:1.65;color:#41566d;overflow-wrap:anywhere}
+#chart{max-height:215px;overflow:auto}#chart button{display:grid;grid-template-columns:minmax(60px,auto) 1fr minmax(86px,auto);width:100%;text-align:left;gap:9px;align-items:center;background:transparent;border:0;border-bottom:1px solid #edf2f6;padding:6px;font-size:12px;border-radius:4px}
+#chart button:hover,#chart button.active{background:#e8f4f3}#chart strong{text-align:right}
+.track{height:16px;position:relative;background:linear-gradient(to right,#edf2f5 49.5%,#8c9cae 49.5% 50.5%,#edf2f5 50.5%);border-radius:3px}
+.bar{position:absolute;height:10px;top:3px;border-radius:2px;background:currentColor}#chartNote{margin-top:6px}
+.tabletop .tools{margin-top:9px}.extra{margin-top:15px;overflow:hidden}#loadScroll{max-height:400px}#loadSelect{max-width:min(100%,520px)}
+#loadRows button{padding:4px 9px;min-height:26px;font-size:13px;font-weight:600;color:#145ea9}
+#balance table td:first-child{text-align:left}.scroll{position:relative;overflow:auto;max-height:575px;border-block:1px solid var(--line)}
+table{min-width:100%;border-spacing:0;border-collapse:separate;text-align:right;font-size:13px}
+th,td{padding:9px 13px;border-bottom:1px solid #e4ecf1;white-space:nowrap}th{position:sticky;top:0;background:#f2f6fa;font-weight:600;z-index:1}
+td:first-child,th:first-child{position:sticky;left:0;background:#f7f9fb;text-align:left;font-weight:600;z-index:1}th:first-child{z-index:2}
+th small{display:block;font-weight:400}th button{border:0;background:transparent;padding:0;min-height:0}
+td.focus,th.focus{background:#e7f4f2;font-weight:650}.click{cursor:pointer}.click.active>td{background:#e3eefc;color:#154682}
+.click.active>td:first-child{box-shadow:inset 4px 0 var(--accent)}.foot{padding:11px 18px}.foot button{font-size:13px}
+footer{margin-top:14px}summary{font-size:13px;font-weight:600}footer p{margin:7px 0}
+@media(max-width:980px){main{padding:19px 16px}.panels{grid-template-columns:1fr}.filters{grid-template-columns:1fr 2fr}
+#extrema{grid-template-columns:1fr 1fr 1fr}#extrema button:last-child{grid-column:auto;display:grid;gap:1px}}
+@media(max-width:570px){main{padding:12px 9px}.filters{grid-template-columns:1fr 1fr}#variantLabel{grid-column:span 2;grid-row:1}
+#modeLabel{grid-column:span 2;grid-row:1}#variantLabel{grid-row:2}.paneltop,.inside,.tabletop,.filters{padding:11px}
+#extrema{grid-template-columns:1fr 1fr}#extrema button:last-child{grid-column:span 2;display:flex}h2{font-size:16px}.panels{margin:10px 0;gap:10px}}
+@media print{body{background:white}main{padding:0}.tools button,footer,#orbit,.foot button,.tabletop .tools{display:none!important}
+.panels{grid-template-columns:58% 40%}#scene{height:310px}.scroll{max-height:none;overflow:visible}
+table{font-size:9px}th,td{padding:4px}th small{font-size:9px}tr,.box:not(.records){break-inside:avoid}*{print-color-adjust:exact}}
+</style></head>
+<body><main>
+<header><div><div class="eyebrow">ЛИРА-САПР 2024 · РЕЗУЛЬТАТЫ</div><h1 id="title"></h1></div><div class="tools"><div id="meta"></div><button id="loadsLink" hidden></button></div></header>
+<noscript>Для интерактивного просмотра требуется JavaScript. Подключение к сети не нужно.</noscript>
+<div id="warn" class="warn" hidden></div>
+<section class="box filters">
+<label id="modeLabel">Результаты<select id="mode"></select></label>
+<label id="variantLabel">Загружение или сочетание<select id="variant"></select></label>
+<label>Таблица<select id="kind"></select></label><label>Компонент<select id="component"></select></label>
+</section>
+<div id="subtitle" class="small" hidden></div>
+<div class="panels" id="fig">
+<section class="box">
+<div class="paneltop row"><h2>Схема</h2><div class="tools">
+<select id="projection" aria-label="Проекция"><option>XZ</option><option>YZ</option><option>XY</option><option value="3D">3D</option></select>
+<button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button>
+<button id="home">Вписать</button></div></div>
+<div id="orbit" class="tools" hidden><label class="inline">Азимут<input id="az" type="range" min="-180" max="180" value="34"></label>
+<label class="inline">Наклон<input id="tilt" type="range" min="-89" max="89" value="25"></label></div>
+<canvas id="scene" aria-label="Схема в выбранной проекции. Для точного выбора используйте строку поиска или таблицу."></canvas>
+<div class="legend"><span class="neg"><b>●</b> Минус</span><span class="pos"><b>●</b> Плюс</span>
+<span>● Ноль</span><span>□ Связи</span><span id="hingeLegend" hidden>○ Шарнир My</span><span style="color:#1460bf">◆ Выбор</span><span id="legend"></span></div>
+<div class="inside"><div class="tools">
+<label class="inline"><input id="deformed" type="checkbox" checked>Перемещения</label>
+<label>Множитель<input id="scale" type="number" placeholder="Авто" min="0" step="any"></label>
+<button id="auto">Авто</button>
+<label class="inline"><input id="labels" type="checkbox" checked>Номера</label>
+</div><p id="explain" class="desc"></p>
+<p class="desc">Колесо меняет масштаб, перетаскивание смещает схему. Для совпадающих проекций выбирайте объект по номеру.</p></div>
+</section>
+<section class="box"><div class="paneltop row"><h2 id="peakTitle"></h2><small id="peakCount"></small></div>
+<div class="inside"><div id="extrema"></div><div id="chosen" class="row"><h2 id="itemTitle"></h2><small id="selectedVal"></small></div>
+<div id="loc"></div><h3 id="chartTitle"></h3><div id="chart"></div><p id="chartNote" class="desc"></p></div></section>
+</div>
+<section class="box records">
+<div class="tabletop"><div class="row"><h2 id="tableTitle">Таблица</h2><span id="stats" class="small" aria-live="polite"></span></div>
+<div class="tools"><label><span id="searchLabel">Номер</span><input id="find" type="number" placeholder="Все" min="1"></label>
+<label id="secLabel">Сечение<input id="sec" type="number" placeholder="Все" min="1"></label>
+<label id="groupLabel">Группа РСУ<select id="rsuGroup"></select></label>
+<label>Знак<select id="sign"><option value="">Любой</option><option value="pos">Плюс</option><option value="neg">Минус</option><option value="nz">Без нулей</option></select></label>
+<label>Модуль от<input id="threshold" type="number" min="0" step="any" placeholder="0"></label>
+<label>Сортировка<select id="order"><option value="id">По номеру</option><option value="a">По модулю ↓</option><option value="d">Значение ↓</option><option value="u">Значение ↑</option></select></label>
+<button id="reset">Все строки</button><button class="primary" id="isolate">Только выбранный</button>
+</div></div>
+<div class="scroll" id="rows"><table><thead id="head"></thead><tbody id="dataRows"></tbody></table></div>
+<div class="foot"><span id="pager"></span><div class="tools"><button id="prev">← Назад</button><button id="next">Вперёд →</button></div></div>
+</section>
+<section class="box extra" id="balance" hidden>
+<div class="paneltop"><div class="row"><h2>Баланс всей рамы</h2><span id="rState"></span></div>
+<p class="desc">Реакции опор на раму восстановлены по концевым усилиям. Оси глобальные, положительные моменты по правилу правой руки. В таблице узлов каждый момент относится к своей опоре. Здесь суммы приведены к началу координат и не зависят от фильтров.</p></div>
+<div class="scroll"><table><thead id="bhead"></thead><tbody id="brows"></tbody></table></div>
+</section>
+<section class="box extra" id="loads" hidden>
+<div class="paneltop"><div class="row"><h2>Исходные нагрузки</h2><select id="loadSelect" aria-label="Загружение для входных нагрузок"></select></div>
+<p class="desc">Знак сохранён как во входных данных ЛИРЫ. Положительное значение действует против выбранной оси. Индекс ₁ обозначает местную ось КЭ. Привязка на стержне отсчитывается от первого узла. Показаны исходные загружения без коэффициентов сочетаний.</p></div>
+<div class="scroll" id="loadScroll"><table><thead><tr><th>№</th><th>ЗГ</th><th>Объект</th><th>Вид</th><th>Система</th><th>Компонент</th><th>Величина</th><th>Ед.</th><th>Привязка</th><th>Код</th></tr></thead><tbody id="loadRows"></tbody></table></div>
+<div class="foot"><span id="loadInfo"></span><span>Из readback.json · 1 тс = 9,80665 кН · Выберите объект для перехода к схеме</span>
+<div class="tools"><button id="loadPrev">← Назад</button><button id="loadNext">Вперёд →</button></div></div></section>
+<footer><details><summary>Как читать результаты и единицы</summary>
+<p id="unitNote"></p>
+<p>Оси X, Y, Z относятся к узлам. Величины UX, UY, UZ — угловые перемещения. Усилия относятся к локальным осям элементов. Пометка «ед. CSV» означает исходные числа без пересчёта и предположений о единицах.</p>
+<p>Цвет элемента задаёт значение наибольшего модуля среди его отфильтрованных строк. При равенстве выделяется первая строка. Светло-серые объекты не входят в выборку. Различные строки РСУ могут соответствовать разным комбинациям загружений.</p>
+<p>Результаты относятся к переданным файлам. Программа не выполняет расчёт и не проверяет несущую способность.</p>
+<p id="check"></p></details></footer></main>
+<script type="application/json" id="payload">@@DATA@@</script>
+<script>@@JS@@</script></body></html>

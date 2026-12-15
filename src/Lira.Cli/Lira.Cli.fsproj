@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>lira</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <PublishSingleFile Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Lira.Core/Lira.Core.fsproj" />
+    <ProjectReference Include="../Lira.IO/Lira.IO.fsproj" />
+    <ProjectReference Include="../Lira.Com/Lira.Com.fsproj" />
+    <Compile Include="Live.fs" />
+    <Compile Include="Models.fs" />
+    <Compile Include="LoadExchange.fs" />
+    <Compile Include="Sync.fs" />
+    <Compile Include="Solve.fs" />
+    <Compile Include="Options.fs" />
+    <Compile Include="Host.fs" />
+    <Compile Include="Quiet.fs" />
+    <Compile Include="Batch.fs" />
+    <Compile Include="Study.fs" />
+    <Compile Include="Help.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+</Project>

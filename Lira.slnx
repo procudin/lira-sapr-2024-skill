@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lira.Core/Lira.Core.fsproj" />
+    <Project Path="src/Lira.IO/Lira.IO.fsproj" />
+    <Project Path="src/Lira.Com/Lira.Com.fsproj" />
+    <Project Path="src/Lira.Cli/Lira.Cli.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lira.Tests/Lira.Tests.fsproj" />
+  </Folder>
+</Solution>

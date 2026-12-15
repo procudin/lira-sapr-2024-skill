@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Lira.Core/Lira.Core.fsproj" />
+    <EmbeddedResource Include="Viewer/template.html" LogicalName="Lira.template.html" />
+    <EmbeddedResource Include="Viewer/viewer.js" LogicalName="Lira.viewer.js" />
+    <Compile Include="Json.fs" />
+    <Compile Include="Plan.fs" />
+    <Compile Include="Native.fs" />
+    <Compile Include="Model.fs" />
+    <Compile Include="Files.fs" />
+    <Compile Include="Snapshot.fs" />
+    <Compile Include="Export.fs" />
+    <Compile Include="Diff.fs" />
+    <Compile Include="Csv.fs" />
+    <Compile Include="Artifacts.fs" />
+    <Compile Include="SolverInput.fs" />
+    <Compile Include="Factors.fs" />
+    <Compile Include="Check.fs" />
+    <Compile Include="FrameInput.fs" />
+    <Compile Include="ReactionForces.fs" />
+    <Compile Include="Reactions.fs" />
+    <Compile Include="Viewer.fs" />
+    <Compile Include="ReportGroups.fs" />
+    <Compile Include="Report.fs" />
+    <Compile Include="Meshing.fs" />
+    <Compile Include="AuditTables.fs" />
+    <Compile Include="Audit.fs" />
+    <Compile Include="Profiles.fs" />
+    <Compile Include="Targets.fs" />
+    <Compile Include="Prepare.fs" />
+  </ItemGroup>
+</Project>

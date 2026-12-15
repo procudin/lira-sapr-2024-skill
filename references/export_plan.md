@@ -1,6 +1,6 @@
 # Экспорт плана статических нагрузок
 
-Используй одну выгрузку ЛИРА-САПР 2024. В каталоге $folder должны лежать model.json и readback.json одной и той же схемы. Подойдёт папка с входными данными расчёта или сохранённый результат read-loads. Сохрани рядом исходный текст source.txt либо input.txt, чтобы проверить соответствие модели. Экспортёр работает без ЛИРЫ и сторонних пакетов в Python 3.10+.
+Используй одну выгрузку ЛИРА-САПР 2024. В каталоге $folder должны лежать model.json и readback.json одной и той же схемы. Подойдёт папка с входными данными расчёта или сохранённый результат read-loads. Сохрани рядом исходный текст source.txt либо input.txt, чтобы проверить соответствие модели. Команда `export-plan` работает без ЛИРЫ.
 
 ## Получение и применение
 
@@ -9,7 +9,7 @@
 ~~~powershell
 $id = [guid]::NewGuid().ToString('N').Substring(0,8)
 $plan = Join-Path $PWD "work\Plan_$id.json"
-$result = python -B -X utf8 "$skill24\scripts\export_plan.py" $folder $plan --units kN | ConvertFrom-Json
+$result = & $cli export-plan -ResultsDir $folder -OutFile $plan -ExportUnits kN | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $result.status -ne 'ok') { throw $result.error }
 $result
 $result.warnings
@@ -20,7 +20,7 @@ $result.warnings
 Проверь предупреждения. Уточни номера конечных элементов, направления осей, загружения и сочетания в [описании плана](loads.md). Отредактируй JSON в UTF-8. Используй исходную схему с той же нумерацией и геометрией. В Live работай с текущей [рабочей вкладкой](live.md). Команда `loads` импортирует результат в новую вкладку.
 
 ~~~powershell
-python -B -X utf8 "$skill24\scripts\loadplan.py" validate $plan
+& $cli validate-loads -Spec $plan
 if ($LASTEXITCODE -ne 0) { throw 'Проверьте план нагрузок' }
 $variant = Join-Path $PWD "work\Variant_$id.lir"
 $r = & $cli loads -Path $source -Spec $plan -OutFile $variant | ConvertFrom-Json
